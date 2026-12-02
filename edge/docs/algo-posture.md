@@ -281,6 +281,8 @@ Un seul verdict ne déclenche **pas** d'alerte. On regarde sur la durée ([poc-r
 - **70 %** des images « mauvaises » sur la dernière minute, **pendant au moins 1 min** → **alerte** ;
 - en dessous de **40 %** → fin de l'alerte.
 
+La fin arrive ~40 s après le redressement (le temps que les images mauvaises sortent de la minute), mais **l'heure de fin enregistrée est celle du redressement** : la première image bonne après la dernière mauvaise. La durée d'une alerte va donc de la sonnerie au redressement, c'est le temps de réaction à l'alerte ; se repencher avant la fin efface le redressement. Le temps passé mal assis avant la sonnerie est compté par le score (§7.4).
+
 Ces chiffres sont aussi des seuils à ajuster par les tests. À terme, ils seront envoyés par le serveur pour pouvoir être modifiés sans toucher au Pi ([audit technique](Audit_technique_final_Fil_Rouge_Master_UHA_4_0_v3.md) §7.1).
 
 ---

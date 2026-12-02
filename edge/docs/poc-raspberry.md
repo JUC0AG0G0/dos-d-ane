@@ -531,7 +531,8 @@ Il n'y a **pas de fenêtre ni d'écran** sur le Pi : il tourne « à l'aveugle �
 | … (une image toutes les 2 s) | surtout tête en avant | plus de 70 % de mauvaises images… |
 | **~14:01:30** | tête en avant | **depuis 1 min → « Tête en avant détectée »** envoyé à l'app |
 | … | | |
-| 14:05:40 | bonne | moins de 40 % de mauvaises → **fin de l'événement** (durée 4 min 10 s) |
+| 14:05:05 | bonne | la personne se redresse ; l'alerte reste ouverte (le bocal contient encore les images mauvaises) |
+| 14:05:40 | bonne | moins de 40 % de mauvaises → **fin de l'événement**, enregistrée au redressement : 14:05:05 (durée 3 min 35 s) |
 | ~14:06:20 | bonne | moins de 20 % d'images mauvaises sur 60 s → retour à 10 s |
 
 Au total : **6 images par minute** quand tout va bien, 30 en cas de doute, soit **moins de 1 seconde de calcul par minute**. Le Pi reste froid et aucune image n'est gardée.
