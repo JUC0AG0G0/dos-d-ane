@@ -1,5 +1,5 @@
 import { Camera, Flag, Gauge, Play, Timer, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
@@ -12,6 +12,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { useApi } from '@/hooks/useApi';
+import { usePolling } from '@/hooks/usePolling';
 import { useAction } from '../../hooks/useAction';
 import { sessionsService } from '../../services/sessions.service';
 import type { CaptureSummary, SessionDetail } from '../../types/sessions.types';
@@ -35,6 +36,10 @@ import { PostureSummaryCard } from './PostureSummaryCard';
 import { ScoreTimelineCard } from './ScoreTimelineCard';
 import { SessionHeader } from './SessionHeader';
 import { TimelineCard } from './TimelineCard';
+
+// Après l'arrêt, le Pi envoie son dernier résumé et ferme ses alertes :
+// relire quelques secondes, sinon le bilan reste vide jusqu'au rechargement.
+const SETTLE_MS = 30_000;
 
 /** Détail d'une session terminée (ou d'une capture seule). */
 export function EndedView({ session }: { session: SessionDetail }) {
@@ -60,6 +65,19 @@ export function EndedView({ session }: { session: SessionDetail }) {
     [session.id, hasPi],
     'Impossible de charger les alertes.',
   );
+  const [settling, setSettling] = useState(
+    () => hasPi && Date.now() - Date.parse(endedAt) < SETTLE_MS,
+  );
+  useEffect(() => {
+    if (!settling) return;
+    const timer = setTimeout(
+      () => setSettling(false),
+      SETTLE_MS - (Date.now() - Date.parse(endedAt)),
+    );
+    return () => clearTimeout(timer);
+  }, [settling, endedAt]);
+  usePolling(summaries.reload, 3_000, settling);
+  usePolling(events.reload, 3_000, settling);
   const alerts = mergeAlerts(events.data ?? [], []);
   const score = postureTotals(summaries.data ?? []).score;
 
