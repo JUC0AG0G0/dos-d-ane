@@ -78,7 +78,7 @@ Le rechargement à chaud est toujours actif : chaque modification de `client/src
 | `task down` | arrête tout ; les données sont gardées pour le prochain `task dev` |
 | `task clean` | arrête tout et **supprime** les données (demande confirmation) |
 | `task check` | lint + compilation (lancé aussi avant chaque commit et push) |
-| `task test:edge` | tests de l'algorithme de posture du Raspberry Pi (`edge/`, Python, sans webcam) |
+| `task edge:test` | tests de l'algorithme de posture du Raspberry Pi (`edge/`, Python, sans webcam) |
 | `task db:generate` | crée une migration depuis `server/prisma/schema.prisma`, sans l'appliquer |
 | `task db:migrate` | applique les migrations pas encore appliquées |
 | `task db:dump` | exporte la base dans `dumps/<date>.sql` et les médias dans `dumps/<date>.media.tar.gz` (ignorés par Git, à ne pas partager) |
@@ -126,6 +126,8 @@ Chaque merge sur `develop` déploie l'application sur le VPS, via un runner GitH
 ## Branches
 
 `develop` ne reçoit que des pull requests. Une branche par tâche, créée depuis `develop`.
+
+La CI d'une PR ne vérifie que les apps modifiées. Pour en vérifier une autre, ajouter le label à son nom sur la PR : `server`, `client`, `docker`, `edge` ou `mobile` (la CI se relance). Après le merge, tout est vérifié avant le déploiement.
 
 
 ## Licence
