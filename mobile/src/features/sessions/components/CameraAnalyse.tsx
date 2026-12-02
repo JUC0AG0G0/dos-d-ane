@@ -30,7 +30,8 @@ export function CameraAnalyse({
   style?: StyleProp<ViewStyle>;
   ref?: Ref<CommandesCamera>;
 }) {
-  const webview = useRef<WebView>(null);
+  // <object> : le défaut de react-native-webview 14 (P = undefined) rend toutes les props never.
+  const webview = useRef<WebView<object>>(null);
   const [mesure, setMesure] = useState<Mesure | null>(null);
 
   const url = useMemo(() => urlPageParDefaut(), []);
@@ -56,7 +57,7 @@ export function CameraAnalyse({
   return (
     <View style={[styles.zone, style]}>
       {securise ? (
-        <WebView
+        <WebView<object>
           ref={webview}
           style={styles.webview}
           source={{ uri: url }}
