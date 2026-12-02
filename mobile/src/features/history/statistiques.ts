@@ -24,11 +24,15 @@ export type Tranche = {
   couSecondes: number;
   troncSomme: number;
   troncSecondes: number;
-  /** Secondes passées en bonne posture, moyenne, à améliorer (pire des deux mesures). */
+  /** Secondes passées en bonne et en mauvaise posture (pire des deux mesures). */
   bonne: number;
-  moyenne: number;
   ameliorer: number;
-  /** Secondes où le cou (tête en avant) ou le tronc était orange ou rouge. */
+  /**
+   * Secondes en posture « moyenne » (orange), enregistrées avant que l'app ne
+   * garde que deux niveaux : comptées en mauvaise posture.
+   */
+  moyenne?: number;
+  /** Secondes où le cou (tête en avant) ou le tronc était rouge. */
   couAlerte: number;
   troncAlerte: number;
   /**
@@ -79,7 +83,6 @@ function trancheVide(debut: number): Tranche {
     troncSomme: 0,
     troncSecondes: 0,
     bonne: 0,
-    moyenne: 0,
     ameliorer: 0,
     couAlerte: 0,
     troncAlerte: 0,
@@ -88,14 +91,13 @@ function trancheVide(debut: number): Tranche {
 }
 
 /** Pire niveau mesuré -> catégorie de la répartition ; null si rien de mesuré. */
-function categorie(a: Niveau, b: Niveau): 'bonne' | 'moyenne' | 'ameliorer' | null {
+function categorie(a: Niveau, b: Niveau): 'bonne' | 'ameliorer' | null {
   if (a === 'rouge' || b === 'rouge') return 'ameliorer';
-  if (a === 'orange' || b === 'orange') return 'moyenne';
   if (a === 'vert' || b === 'vert') return 'bonne';
   return null;
 }
 
-const enAlerte = (n: Niveau) => n === 'orange' || n === 'rouge';
+const enAlerte = (n: Niveau) => n === 'rouge';
 
 /** Ajoute une mesure à la tranche de son heure (créée au besoin). */
 export function ajouterEchantillon(tranches: Map<number, Tranche>, e: Echantillon): void {
@@ -179,17 +181,8 @@ function totaliser(tranches: Tranche[]): Totaux {
 
 /** Part du temps en bonne posture, de 0 à 100 ; null si rien n'a été mesuré. */
 function partBonne(t: Totaux): number | null {
-  const categorise = t.bonne + t.moyenne + t.ameliorer;
+  const categorise = t.bonne + t.ameliorer + (t.moyenne ?? 0);
   return categorise > 0 ? (100 * t.bonne) / categorise : null;
-}
-
-/** Pourcentages entiers dont la somme fait 100 ; null si rien n'a été mesuré. */
-function repartitionDe(t: Totaux): Resume['repartition'] {
-  const categorise = t.bonne + t.moyenne + t.ameliorer;
-  if (categorise <= 0) return null;
-  const bonne = Math.round((100 * t.bonne) / categorise);
-  const moyenne = Math.min(100 - bonne, Math.round((100 * t.moyenne) / categorise));
-  return { bonne, moyenne, ameliorer: 100 - bonne - moyenne };
 }
 
 /** Part du temps (0–1) avec la tête en avant, le buste penché, le dos avachi. */
@@ -224,8 +217,6 @@ export type Resume = {
   /** Écart avec la période précédente, en points de % ; null si l'une des deux est vide. */
   ecart: number | null;
   secondes: number;
-  /** Pourcentages entiers dont la somme fait 100 ; null si aucune mesure. */
-  repartition: { bonne: number; moyenne: number; ameliorer: number } | null;
   barres: Barre[];
   anglesMoyens: { cou: number | null; tronc: number | null };
 };
@@ -294,7 +285,6 @@ export function resumer(tranches: Tranche[], periode: Periode, ref: Date): Resum
     ecart:
       bonne === null || bonneAvant === null ? null : Math.round(bonne) - Math.round(bonneAvant),
     secondes: total.secondes,
-    repartition: repartitionDe(total),
     barres: barres(periode, courantes, debut, fin),
     anglesMoyens: anglesMoyensDe(total),
   };
@@ -306,7 +296,6 @@ export type BilanSession = Pick<Situation, 'teteEnAvant' | 'bustePenche' | 'avac
   secondes: number;
   /** Part du temps en bonne posture, de 0 à 100, arrondie ; null si rien n'a été mesuré. */
   bonne: number | null;
-  repartition: Resume['repartition'];
   anglesMoyens: Resume['anglesMoyens'];
 };
 
@@ -316,7 +305,6 @@ export function bilanSession(tranches: Iterable<Tranche>): BilanSession {
   return {
     secondes: total.secondes,
     bonne: bonne === null ? null : Math.round(bonne),
-    repartition: repartitionDe(total),
     anglesMoyens: anglesMoyensDe(total),
     ...partsProblemes(total),
   };

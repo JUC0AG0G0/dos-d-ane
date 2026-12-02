@@ -39,23 +39,20 @@ test('angleTronc : 45° sur une diagonale, et identique des deux côtés', () =>
   presque(angleTronc({ x: 100, y: 100 }, { x: 0, y: 200 }), 45);
 });
 
-test('cou (plus grand = mieux) : bornes 50 et 45', () => {
+test('cou (plus grand = mieux) : rouge à 50° et en dessous', () => {
   assert.equal(classer(60, CONFIG.cou), 'vert');
   assert.equal(classer(50.1, CONFIG.cou), 'vert');
-  assert.equal(classer(50, CONFIG.cou), 'orange', '50° pile => orange');
-  assert.equal(classer(47, CONFIG.cou), 'orange');
-  assert.equal(classer(45, CONFIG.cou), 'orange', '45° pile => orange');
-  assert.equal(classer(44.9, CONFIG.cou), 'rouge');
+  assert.equal(classer(50, CONFIG.cou), 'rouge', '50° pile => rouge');
+  assert.equal(classer(47, CONFIG.cou), 'rouge');
   assert.equal(classer(0, CONFIG.cou), 'rouge');
 });
 
-test('tronc (plus petit = mieux) : bornes 10 et 20', () => {
+test('tronc (plus petit = mieux) : rouge à 20° et au-dessus, comme le Pi', () => {
   assert.equal(classer(0, CONFIG.tronc), 'vert');
-  assert.equal(classer(9.9, CONFIG.tronc), 'vert');
-  assert.equal(classer(10, CONFIG.tronc), 'orange', '10° pile => orange');
-  assert.equal(classer(15, CONFIG.tronc), 'orange');
-  assert.equal(classer(20, CONFIG.tronc), 'orange', '20° pile => orange');
-  assert.equal(classer(20.1, CONFIG.tronc), 'rouge');
+  assert.equal(classer(15, CONFIG.tronc), 'vert');
+  assert.equal(classer(19.9, CONFIG.tronc), 'vert');
+  assert.equal(classer(20, CONFIG.tronc), 'rouge', '20° pile => rouge');
+  assert.equal(classer(30, CONFIG.tronc), 'rouge');
 });
 
 test('angle absent ou non fini => gris, dans les deux sens', () => {
@@ -306,29 +303,29 @@ test('redresser : sans correction, un téléphone penché de 8° fausse le tronc
 test('classerStable : la couleur ne change qu’au-delà de la marge', () => {
   const { classerStable } = Posture;
   const tronc = CONFIG.tronc;
-  // Borne verte du tronc à 10°, marge de 2°.
-  assert.equal(classerStable(10.5, tronc, 'vert'), 'vert');
-  assert.equal(classerStable(11.9, tronc, 'vert'), 'vert');
-  assert.equal(classerStable(12.5, tronc, 'vert'), 'orange');
-  assert.equal(classerStable(9, tronc, 'orange'), 'orange');
-  assert.equal(classerStable(7.5, tronc, 'orange'), 'vert');
+  // Borne verte du tronc à 20°, marge de 2°.
+  assert.equal(classerStable(20.5, tronc, 'vert'), 'vert');
+  assert.equal(classerStable(21.9, tronc, 'vert'), 'vert');
+  assert.equal(classerStable(22.5, tronc, 'vert'), 'rouge');
+  assert.equal(classerStable(19, tronc, 'rouge'), 'rouge');
+  assert.equal(classerStable(17.5, tronc, 'rouge'), 'vert');
   // Sans niveau précédent ou s'il était gris : classement normal.
-  assert.equal(classerStable(10.5, tronc, undefined), 'orange');
-  assert.equal(classerStable(10.5, tronc, 'gris'), 'orange');
+  assert.equal(classerStable(20.5, tronc, undefined), 'rouge');
+  assert.equal(classerStable(20.5, tronc, 'gris'), 'rouge');
   assert.equal(classerStable(null, tronc, 'vert'), 'gris');
   // Cou (plus grand = mieux), borne verte à 50°.
   assert.equal(classerStable(49, CONFIG.cou, 'vert'), 'vert');
-  assert.equal(classerStable(47, CONFIG.cou, 'vert'), 'orange');
+  assert.equal(classerStable(47, CONFIG.cou, 'vert'), 'rouge');
 });
 
 test('analyser : la mesure précédente stabilise les couleurs', () => {
   const pose = (xHanche: number) => [pt('left_shoulder', 100, 200), pt('left_hip', xHanche, 400)];
   const avant = analyser(pose(100));
   assert.equal(avant.tronc.niveau, 'vert');
-  // ~10,5° : juste au-delà de la borne, mais dans la marge.
-  const limite = analyser(pose(137), { precedente: avant });
+  // ~20,6° : juste au-delà de la borne, mais dans la marge.
+  const limite = analyser(pose(175), { precedente: avant });
   assert.equal(limite.tronc.niveau, 'vert');
-  assert.equal(analyser(pose(137)).tronc.niveau, 'orange');
+  assert.equal(analyser(pose(175)).tronc.niveau, 'rouge');
 });
 
 test('regard : côté où le nez dépasse l’oreille, inconnu si un point est mal vu', () => {
@@ -349,14 +346,13 @@ test('angleCou : au-delà de 90° quand l’oreille est derrière l’épaule', 
   presque(angleCou(epaule, oreilleEnRetrait), 180 - derriere);
 });
 
-test('cou : vert seulement entre 50° et 95°, orange puis rouge de chaque côté', () => {
+test('cou : vert seulement entre 50° et 95°, rouge de chaque côté', () => {
   const cou = CONFIG.cou;
   assert.equal(classer(70, cou), 'vert');
   assert.equal(classer(94, cou), 'vert');
-  assert.equal(classer(95, cou), 'orange');
-  assert.equal(classer(105, cou), 'orange');
+  assert.equal(classer(95, cou), 'rouge');
   assert.equal(classer(106, cou), 'rouge');
-  assert.equal(classer(50, cou), 'orange');
+  assert.equal(classer(50, cou), 'rouge');
   assert.equal(classer(44, cou), 'rouge');
 });
 

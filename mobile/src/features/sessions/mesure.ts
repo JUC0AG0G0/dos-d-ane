@@ -33,12 +33,7 @@ export type MessagePosture = {
   niveau: Niveau | null;
 };
 
-const GRAVITE: Record<Niveau, number> = { gris: -1, vert: 0, orange: 1, rouge: 2 };
-
-const VERDICT: Record<'orange' | 'rouge', string> = {
-  orange: 'Changez légèrement de position',
-  rouge: 'Veuillez vous asseoir correctement',
-};
+const GRAVITE: Record<Niveau, number> = { gris: -1, vert: 0, rouge: 1 };
 
 /** Ce qui rend la posture mauvaise : le conseil de l'écran et de la notification en dépend. */
 export type Cause = 'teteAvant' | 'teteArriere' | 'bustePenche' | 'avachi';
@@ -55,22 +50,21 @@ function pireNiveau(cou: Niveau, tronc: Niveau): Niveau {
 }
 
 /**
- * Cause d'une posture orange ou rouge : l'angle au pire niveau, le cou d'abord
- * à niveau égal. null si la posture est bonne, non mesurable ou absente.
+ * Cause d'une mauvaise posture : l'angle en rouge, le cou d'abord si les deux
+ * le sont. null si la posture est bonne, non mesurable ou absente.
  */
 export function causeDe(mesure: Mesure): Cause | null {
   if (!mesure.personne) return null;
   const { cou, tronc } = mesure;
-  const pire = pireNiveau(cou.niveau, tronc.niveau);
-  if (pire !== 'orange' && pire !== 'rouge') return null;
-  if (cou.niveau === pire) return (cou.angle ?? 0) > 90 ? 'teteArriere' : 'teteAvant';
+  if (pireNiveau(cou.niveau, tronc.niveau) !== 'rouge') return null;
+  if (cou.niveau === 'rouge') return (cou.angle ?? 0) > 90 ? 'teteArriere' : 'teteAvant';
   return tronc.sens === 'arriere' ? 'avachi' : 'bustePenche';
 }
 
 /**
- * Message de la carte de statut de l'écran « Session en cours ». Le titre suit
- * le pire niveau des deux angles (vert, orange, rouge) ; le conseil nomme
- * l'angle en cause, le cou d'abord à niveau égal.
+ * Message de la carte de statut de l'écran « Session en cours » : bonne
+ * posture si les deux angles mesurés sont verts, sinon le conseil de l'angle en
+ * cause, le cou d'abord si les deux sont rouges.
  */
 export function messagePosture(mesure: Mesure | null): MessagePosture {
   const etat = (titre: string, conseil: string): MessagePosture => ({
@@ -97,7 +91,12 @@ export function messagePosture(mesure: Mesure | null): MessagePosture {
     return { titre: 'Bonne posture', conseil: 'Continuez comme ça', alerte: false, niveau: 'vert' };
   }
   const cause = causeDe(mesure) as Cause;
-  return { titre: VERDICT[pire], conseil: CONSEILS[cause], alerte: true, niveau: pire };
+  return {
+    titre: 'Veuillez vous asseoir correctement',
+    conseil: CONSEILS[cause],
+    alerte: true,
+    niveau: 'rouge',
+  };
 }
 
 export const SEUILS_ALERTE = {
@@ -112,7 +111,7 @@ export const SEUILS_ALERTE = {
 };
 
 /**
- * Dit quand notifier : posture orange ou rouge depuis `dureeMs`, les retours à
+ * Dit quand notifier : posture rouge depuis `dureeMs`, les retours à
  * la bonne posture plus courts que `toleranceMs` tolérés. Renvoie alors la
  * cause qui a duré le plus longtemps sur cette période, sinon null.
  * Une mesure sans posture jugée (personne absente, téléphone qui bouge) ne

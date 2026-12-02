@@ -53,25 +53,22 @@ test('lireMessagePage : seulement les messages connus de la page', () => {
   assert.equal(lireMessagePage('pas du json'), null);
 });
 
-test('titre : vert, orange ou rouge selon le pire des deux angles', () => {
+test('titre : bonne posture si tout est vert, sinon mauvaise', () => {
   const vert = messagePosture(mesure('vert', 'vert'));
   assert.equal(vert.titre, 'Bonne posture');
   assert.equal(vert.alerte, false);
   assert.equal(vert.niveau, 'vert');
-  const orange = messagePosture(mesure('vert', 'orange'));
-  assert.equal(orange.titre, 'Changez légèrement de position');
-  assert.equal(orange.niveau, 'orange');
-  const rouge = messagePosture(mesure('orange', 'rouge'));
+  const rouge = messagePosture(mesure('vert', 'rouge'));
   assert.equal(rouge.titre, 'Veuillez vous asseoir correctement');
   assert.equal(rouge.niveau, 'rouge');
   assert.equal(rouge.alerte, true);
 });
 
-test('le conseil nomme l’angle le plus mauvais, le cou d’abord à égalité', () => {
+test('le conseil nomme l’angle en rouge, le cou d’abord si les deux le sont', () => {
   assert.match(messagePosture(mesure('rouge', 'rouge')).conseil, /^Tête en avant/);
-  assert.match(messagePosture(mesure('orange', 'rouge', 'avant')).conseil, /^Buste penché/);
-  assert.match(messagePosture(mesure('vert', 'orange', 'arriere')).conseil, /^Dos avachi/);
-  assert.match(messagePosture(mesure('orange', 'vert')).conseil, /^Tête en avant/);
+  assert.match(messagePosture(mesure('vert', 'rouge', 'avant')).conseil, /^Buste penché/);
+  assert.match(messagePosture(mesure('vert', 'rouge', 'arriere')).conseil, /^Dos avachi/);
+  assert.match(messagePosture(mesure('rouge', 'vert')).conseil, /^Tête en avant/);
 });
 
 test('rien de mesurable : pas d’alerte ni de couleur', () => {
@@ -101,9 +98,9 @@ test('téléphone qui bouge ou trop penché : message avant la posture, sans ale
 });
 
 test('tête en arrière : cou en alerte au-delà de 90°', () => {
-  const m = mesure('orange', 'vert');
+  const m = mesure('rouge', 'vert');
   if (!m.personne) throw new Error('mesure sans personne');
-  const arriere = messagePosture({ ...m, cou: { angle: 100, niveau: 'orange' } });
+  const arriere = messagePosture({ ...m, cou: { angle: 100, niveau: 'rouge' } });
   assert.match(arriere.conseil, /^Tête en arrière/);
   assert.equal(arriere.alerte, true);
   const avant = messagePosture({ ...m, cou: { angle: 40, niveau: 'rouge' } });
@@ -132,9 +129,9 @@ function jouer(...etapes: [secondes: number, mesure: Mesure][]) {
 }
 
 test('causeDe : même cause que le conseil de la carte de statut', () => {
-  assert.equal(causeDe(mesure('orange', 'vert')), 'teteAvant');
+  assert.equal(causeDe(mesure('rouge', 'vert')), 'teteAvant');
   assert.equal(causeDe(mesure('vert', 'rouge', 'arriere')), 'avachi');
-  assert.equal(causeDe(mesure('vert', 'orange', 'avant')), 'bustePenche');
+  assert.equal(causeDe(mesure('vert', 'rouge', 'avant')), 'bustePenche');
   assert.equal(causeDe(mesure('vert', 'vert')), null);
   assert.equal(causeDe(personne), null);
 });
@@ -171,7 +168,7 @@ test('alerte : un vrai redressement (> 5 s) remet le compte à zéro', () => {
 
 test('alerte : rappel au plus toutes les 10 min, téléphone qui bouge ignoré', () => {
   assert.deepEqual(
-    jouer([12 * 60, mesure('orange', 'vert')]).map(([s]) => Math.round(s)),
+    jouer([12 * 60, mesure('rouge', 'vert')]).map(([s]) => Math.round(s)),
     [30, 630],
   );
   assert.deepEqual(jouer([90, mesure('rouge', 'vert', null, 'mouvement')]), []);

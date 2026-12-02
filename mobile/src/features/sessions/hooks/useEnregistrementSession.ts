@@ -17,7 +17,7 @@ const SAUVEGARDE_MS = 30 * 1000;
 /**
  * Enregistre les mesures d'une session sur le téléphone. Chaque mesure compte
  * pour le temps écoulé depuis la précédente : on sait ainsi combien de temps
- * la posture a été verte, orange ou rouge.
+ * la posture a été verte ou rouge.
  * Sauvegarde toutes les 30 s, pour ne rien perdre si l'app est fermée ; garde
  * aussi le cumul de toute la session pour son bilan.
  */

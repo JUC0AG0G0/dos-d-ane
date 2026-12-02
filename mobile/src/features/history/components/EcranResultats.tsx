@@ -127,7 +127,7 @@ function Contenu({ resume, periode }: { resume: Resume; periode: Periode }) {
         <Graphique barres={resume.barres} largeur={LARGEUR_BARRE[periode]} />
       </Carte>
 
-      {resume.repartition ? <Repartition {...resume.repartition} /> : null}
+      {resume.bonne !== null ? <Repartition bonne={resume.bonne} /> : null}
     </>
   );
 }

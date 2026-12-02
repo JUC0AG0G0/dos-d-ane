@@ -1,22 +1,13 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Carte } from '@/components/elements';
-import { couleurs, polices } from '@/styles/theme';
+import { couleurs, couleursNiveau, polices } from '@/styles/theme';
 
-/** Carte « Répartition des postures » : pourcentages entiers dont la somme fait 100. */
-export function Repartition({
-  bonne,
-  moyenne,
-  ameliorer,
-}: {
-  bonne: number;
-  moyenne: number;
-  ameliorer: number;
-}) {
+/** Carte « Répartition des postures » : `bonne` en %, la mauvaise posture est le reste. */
+export function Repartition({ bonne }: { bonne: number }) {
   const lignes = [
-    { libelle: 'Bonne', valeur: bonne, couleur: couleurs.vertFonce },
-    { libelle: 'Moyenne', valeur: moyenne, couleur: couleurs.vertMoyen },
-    { libelle: 'À améliorer', valeur: ameliorer, couleur: couleurs.vertPale },
+    { libelle: 'Bonne', valeur: bonne, couleur: couleursNiveau.vert },
+    { libelle: 'Mauvaise', valeur: 100 - bonne, couleur: couleursNiveau.rouge },
   ];
   return (
     <Carte style={styles.carte}>

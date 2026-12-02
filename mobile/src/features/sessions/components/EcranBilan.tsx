@@ -95,7 +95,7 @@ function Contenu({ bilan }: { bilan: Bilan }) {
               </Text>
             </View>
           </Carte>
-          {mesure.repartition ? <Repartition {...mesure.repartition} /> : null}
+          {mesure.bonne !== null ? <Repartition bonne={mesure.bonne} /> : null}
         </>
       )}
 

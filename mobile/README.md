@@ -153,7 +153,7 @@ toutes les 30 s au plus** ([`useSessionServeur.ts`](src/features/sessions/hooks/
   l'image ([`pointsDansImage`](src/features/analysis/cadrage.ts)) : le serveur refuse toute la
   capture si un point sort de l'image.
 - Rien ne part si personne n'est vu, ou si le téléphone bouge ou penche.
-- Les angles, les couleurs et l'historique (temps en vert, orange, rouge) **restent sur le
+- Les angles, les couleurs et l'historique (temps en bonne et en mauvaise posture) **restent sur le
   téléphone**. L'image, jamais envoyée.
 - Un échec réseau n'interrompt pas la session locale : la capture est perdue, sans file d'attente
   (ce n'est qu'un échantillon). « Terminer » n'attend pas le serveur plus de 5 s.
@@ -182,33 +182,36 @@ ngrok http 8099                                    # terminal 2 (compte ngrok re
 Téléphone **posé de profil**, écran vers soi (caméra frontale). Tous les seuils sont dans un seul
 objet `CONFIG`, en haut de [`src/features/analysis/posture.ts`](src/features/analysis/posture.ts), chaque ligne avec sa source.
 
-| Mesure | Définition | Vert | Orange | Rouge |
-| --- | --- | --- | --- | --- |
-| **Cou** | angle entre l'horizontale de l'épaule et la droite épaule → oreille (*plus grand = mieux*) | 50–95° | 45–50° ou 95–105° | < 45° ou > 105° |
-| **Tronc** | angle de la droite épaule → hanche par rapport à la verticale (*plus petit = mieux*) | < 10° | 10–20° | > 20° |
+| Mesure | Définition | Vert (bonne) | Rouge (mauvaise) |
+| --- | --- | --- | --- |
+| **Cou** | angle entre l'horizontale de l'épaule et la droite épaule → oreille (*plus grand = mieux*) | entre 50° et 95° | 50° ou moins, 95° ou plus |
+| **Tronc** | angle de la droite épaule → hanche par rapport à la verticale (*plus petit = mieux*) | sous 20° | 20° ou plus |
+
+Deux niveaux seulement : une posture est **bonne ou mauvaise**, il n'y a plus d'orange. Le cou à
+50° et le tronc à 20° sont les **mêmes seuils que le Pi** (`edge/posture/regles.py`) : l'app et le
+Pi jugent pareil. Les anciennes mesures enregistrées en orange comptent comme mauvaise posture.
 
 **Gris** = non mesurable (point absent ou confiance < 0,3). À l'écran, chaque angle est **aussi
 écrit en degrés** (« Cou 42° ») et la carte de statut donne un message : la couleur n'est jamais le
 seul signal.
 
-Sur les bornes, la zone verte est **stricte** : 50° pile → orange, 10° pile → orange. C'est une
+Sur les bornes, la zone verte est **stricte** : 50° pile → rouge, 20° pile → rouge. C'est une
 convention, testée dans [`tests/posture.test.ts`](tests/posture.test.ts).
 
 ### Message affiché et résultats
 
-Pendant la session, la carte de statut suit le **pire des deux angles** :
+Pendant la session, la carte de statut est verte si les deux angles mesurés sont verts :
 
 | Couleur | Message |
 | --- | --- |
 | Vert | Bonne posture |
-| Orange | Changez légèrement de position |
 | Rouge | Veuillez vous asseoir correctement |
 
 En dessous, le conseil nomme l'angle en cause (tête en avant ou en arrière, buste penché, dos
-avachi), le cou d'abord à égalité. L'app ne calcule **pas de score** : elle dit seulement si la
+avachi), le cou d'abord si les deux sont rouges. L'app ne calcule **pas de score** : elle dit seulement si la
 posture est bonne.
 
-**Notification** : si la posture reste orange ou rouge pendant **30 s**, une notification locale
+**Notification** : si la posture reste rouge pendant **30 s**, une notification locale
 donne le même conseil (« Tête en avant : rentrez légèrement le menton »). Seuils dans
 `SEUILS_ALERTE` de [`mesure.ts`](src/features/sessions/mesure.ts) :
 
@@ -225,7 +228,7 @@ début de la première session ; refusée, rien n'est envoyé.
 L'accueil et l'écran Résultats montrent la **part du temps en bonne posture** (cou et tronc verts)
 sur le jour, la semaine ou le mois : chaque mesure compte pour la durée écoulée depuis la précédente
 (au plus 1 s). Les mesures sont cumulées par heure sur le téléphone (AsyncStorage) : angles moyens,
-temps en vert, orange et rouge. Aucune image.
+temps en bonne et en mauvaise posture. Aucune image.
 
 **Bilan de session** : « Terminer » ouvre le bilan, comme la page d'une session terminée du site :
 début, fin, durée active (dont pause), captures envoyées, temps en bonne posture, angles moyens,
@@ -255,7 +258,7 @@ Les seuils ont été vérifiés avec **3 volontaires**, grâce à un écran de t
 (il reste dans l'historique Git). Téléphone de profil, à hauteur d'épaule, à environ 1,5 m, **même
 placement pour tous**. Chaque participant (code P01…, jamais de nom, accord recueilli) a tenu 4
 postures pendant 30 s ; seuls des angles étaient enregistrés. La tête en arrière, détectée depuis,
-n'a pas encore été testée.
+n'a pas encore été testée. À l'époque, l'app avait encore un niveau orange, retiré depuis.
 
 | Posture | Détection attendue |
 | --- | --- |
@@ -271,12 +274,13 @@ n'a pas encore été testée.
   à la place, donc les valeurs ne sont **pas comparables** à celles des études. Le seuil vert est
   passé de 53° à **50°** après le test du 13/10/2026 (voir plus bas).
 - **Tête en arrière** : l'angle du cou a un sens, grâce au nez (côté du regard). Au-delà de 90°,
-  l'oreille est derrière l'épaule. Le vert s'arrête à **95°**, l'orange à **105°**, puis rouge :
-  valeurs **provisoires**, à valider par un nouveau test avec des volontaires. Sans nez fiable,
+  l'oreille est derrière l'épaule. Le vert s'arrête à **95°** : valeur **provisoire**, à
+  valider par un nouveau test avec des volontaires. Sans nez fiable,
   le sens est inconnu et la tête en arrière n'est pas détectée. Lever seulement le menton bouge
   peu l'oreille : ce mouvement reste mal détecté.
-- **Tronc** : limite rouge à 20° appuyée sur **ISO 11226** et **RULA** ; limite verte à 10° choisie à
-  la main. Les deux sont confirmées par le test du 13/10/2026.
+- **Tronc** : seuil à **20°**, appuyé sur **ISO 11226** et **RULA**, le même que le Pi, confirmé
+  par le test du 13/10/2026. L'ancienne limite verte à 10°, choisie à la main, a disparu avec
+  l'orange.
 
 ### Résultats du test du 13/10/2026 (3 participants, 1 378 mesures)
 

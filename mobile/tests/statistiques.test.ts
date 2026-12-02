@@ -1,6 +1,6 @@
 /*
  * Tests de features/history/statistiques.ts et features/advice/exercices.ts :
- * moyenne dans le temps, périodes, répartition, libellés, bilan d'une session
+ * moyenne dans le temps, périodes, bonne et mauvaise posture, libellés, bilan d'une session
  * et tri des exercices du serveur.
  */
 import assert from 'node:assert/strict';
@@ -53,8 +53,8 @@ function tranchesDe(...echantillons: Echantillon[]): Tranche[] {
 }
 
 test('bonne posture : part du temps, pas part des mesures', () => {
-  // 30 s en vert puis 10 s en orange : 30 / 40 = 75 % du temps (une mesure sur deux).
-  const t = tranchesDe(echantillon(le(7, 10, 0), 30), echantillon(le(7, 10, 5), 10, 'orange'));
+  // 30 s en vert puis 10 s en rouge : 30 / 40 = 75 % du temps (une mesure sur deux).
+  const t = tranchesDe(echantillon(le(7, 10, 0), 30), echantillon(le(7, 10, 5), 10, 'rouge'));
   assert.equal(resumer(t, 'jour', le(7)).bonne, 75);
 });
 
@@ -63,23 +63,23 @@ test('rien de mesurable : la mesure est ignorée', () => {
   assert.equal(t.length, 0);
 });
 
-test('répartition : pire niveau des deux mesures, pourcentages qui font 100', () => {
+test('bonne posture : pire des deux mesures, ancien orange compté en mauvaise', () => {
   const t = tranchesDe(
     echantillon(le(7, 10), 60, 'vert', 'vert'),
-    echantillon(le(7, 11), 30, 'orange', 'vert'),
     echantillon(le(7, 12), 10, 'vert', 'rouge'),
   );
-  const r = resumer(t, 'jour', le(7));
-  assert.deepEqual(r.repartition, { bonne: 60, moyenne: 30, ameliorer: 10 });
+  const ancienne = { ...tranchesDe(echantillon(le(7, 11), 30))[0], bonne: 0, moyenne: 30 };
+  const r = resumer([...t, ancienne], 'jour', le(7));
+  assert.equal(r.bonne, 60);
   assert.equal(r.secondes, 100);
 });
 
 test('écart avec la veille, en points de %', () => {
   const t = tranchesDe(
     echantillon(le(6, 10), 60),
-    echantillon(le(6, 11), 40, 'orange'),
+    echantillon(le(6, 11), 40, 'rouge'),
     echantillon(le(7, 10), 60),
-    echantillon(le(7, 11), 20, 'orange'),
+    echantillon(le(7, 11), 20, 'rouge'),
   );
   assert.equal(resumer(t, 'jour', le(7)).ecart, 75 - 60);
   assert.equal(resumer(t, 'jour', le(6)).ecart, null);
@@ -111,7 +111,7 @@ test('semaine du lundi au dimanche, mois en semaines S1…S5', () => {
 
 test('fusion : deux sauvegardes de la même heure s’additionnent', () => {
   const a = tranchesDe(echantillon(le(7, 10, 0), 10));
-  const b = tranchesDe(echantillon(le(7, 10, 30), 10, 'orange'));
+  const b = tranchesDe(echantillon(le(7, 10, 30), 10, 'rouge'));
   const f = fusionnerTranches(a, b);
   assert.equal(f.length, 1);
   assert.equal(f[0].secondes, 20);
@@ -188,7 +188,7 @@ test('durée d’un exercice, comme le site', () => {
   assert.equal(texteDureeExercice(90), '1 min 30 s');
 });
 
-test('bilan d’une session : bonne posture, répartition, problème principal', () => {
+test('bilan d’une session : bonne posture, problème principal', () => {
   const bilan = bilanSession(
     tranchesDe(
       echantillon(le(7, 10, 0), 30, 'vert', 'vert'),
@@ -197,7 +197,6 @@ test('bilan d’une session : bonne posture, répartition, problème principal',
   );
   assert.equal(bilan.secondes, 40);
   assert.equal(bilan.bonne, 75);
-  assert.deepEqual(bilan.repartition, { bonne: 75, moyenne: 0, ameliorer: 25 });
   assert.equal(bilan.avachi, 0.25);
   const s = situationSession({ debut: 0, fin: 40_000, secondes: 40, bilan });
   assert.equal(s.sessionLongue, false);
@@ -209,7 +208,6 @@ test('bilan d’une session : bonne posture, répartition, problème principal',
 test('bilan sans mesure : rien de calculé, sans planter', () => {
   const bilan = bilanSession([]);
   assert.equal(bilan.bonne, null);
-  assert.equal(bilan.repartition, null);
   assert.equal(situationSession({ debut: 0, fin: 1, secondes: 1 }).secondes, 0);
 });
 
@@ -245,9 +243,9 @@ test('anciennes tranches sans troncArriere : comptées comme 0', () => {
 
 test('tête en arrière : en alerte, mais pas comptée comme tête en avant', () => {
   const [t] = tranchesDe({
-    ...echantillon(le(7), 10, 'orange'),
-    cou: { angle: 100, niveau: 'orange' },
+    ...echantillon(le(7), 10, 'rouge'),
+    cou: { angle: 100, niveau: 'rouge' },
   });
   assert.equal(t.couAlerte, 0);
-  assert.equal(t.moyenne, 10);
+  assert.equal(t.ameliorer, 10);
 });
