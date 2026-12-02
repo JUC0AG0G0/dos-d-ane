@@ -91,6 +91,29 @@ class TestFinAlerte:
             t += 2
         assert ev == [] and b.alerte == DOS
 
+    def test_fin_enregistree_au_redressement(self):
+        # l'alerte se ferme ~40 s après le redressement, mais la fin enregistrée est le redressement
+        b, t = alerte_dos()
+        ev = remplir(b, t, t + FENETRE, None)
+        assert [e for _, e in ev] == [("fin", DOS)]
+        assert ev[0][0] > t + 30 and b.fin == t
+
+    def test_se_repencher_efface_le_redressement(self):
+        b, t = alerte_dos()
+        ev = remplir(b, t, t + 10, None)                        # redressé 10 s…
+        ev += remplir(b, t + 10, t + 20, DOS)                   # … puis repenché
+        ev += remplir(b, t + 20, t + 20 + FENETRE, None)
+        assert [e for _, e in ev] == [("fin", DOS)]
+        assert b.fin == t + 20
+
+    def test_fin_jamais_avant_le_debut(self):
+        # l'alerte sonne sur une image bonne (le bocal est encore à 97 %)
+        b = Bocal()
+        remplir(b, 0, CONFIRMATION, DOS)
+        assert b.ajouter(CONFIRMATION, None, A) == [("debut", DOS)]
+        remplir(b, CONFIRMATION + 2, CONFIRMATION + 2 + FENETRE, None)
+        assert b.alerte is None and b.fin >= CONFIRMATION
+
 
 class TestCause:
     def test_regroupement_en_une_alerte(self):
@@ -117,7 +140,7 @@ class TestCause:
         assert [e for _, e in ev] == [("fin", DOS), ("debut", COU)]
         # le cou devient majoritaire après ~30 s, puis doit le rester pendant toute une confirmation
         assert ev[0][0] >= t + CONFIRMATION
-        assert ev[0][0] == ev[1][0]
+        assert ev[0][0] == ev[1][0] == b.fin                    # relais, pas un redressement
 
     def test_pas_de_changement_de_nom_si_bref(self):
         b, t = alerte_dos()
@@ -173,6 +196,7 @@ class TestFenetreVide:
         ev = ignorer(b, t, t + 1200, pas=30)
         assert [e for _, e in ev] == [("fin", DOS)]
         assert ev[0][0] - t <= FENETRE + 30                    # au plus ~1 min 30 après le départ
+        assert b.fin == ev[0][0]                                # pas de redressement vu
         assert b.moyennes() is None
 
     def test_absence_courte_ne_coupe_pas(self):
