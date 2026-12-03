@@ -4,7 +4,9 @@ import { Carte } from '@/components/elements';
 import { couleurs, couleursNiveau, polices, rayons } from '@/styles/theme';
 
 import { COULEURS, ilYA, POSTURES } from '../libelles';
+import { niveauxMascotte } from '../raspberry';
 import type { LiveState } from '../types/sessions.types';
+import { Mascotte } from './Mascotte';
 
 /** Au-delà, le Pi est sans doute coupé (il envoie un état toutes les 1 à 30 s). */
 const SILENCE_MS = 2 * 60 * 1000;
@@ -30,6 +32,7 @@ export function CarteDirect({
   const couleur = etat
     ? (COULEURS[etat.color] ?? { libelle: etat.color, couleur: couleursNiveau.gris })
     : null;
+  const mascotte = etat ? niveauxMascotte(etat) : null;
 
   return (
     <Carte style={styles.carte}>
@@ -52,10 +55,19 @@ export function CarteDirect({
               <Text style={styles.bandeauTexte}>{POSTURES[etat.posture] ?? etat.posture}</Text>
             ) : null}
           </View>
+          {mascotte ? <Mascotte {...mascotte} /> : null}
           <View style={styles.valeurs}>
-            <Valeur libelle="Tête" valeur={degres(etat.headAngle)} />
-            <Valeur libelle="Tronc" valeur={degres(etat.trunkAngle)} />
-            <Valeur libelle="Score" valeur={etat.score === null ? '—' : `${etat.score} %`} />
+            {/* Avec la mascotte, ses pastilles donnent déjà les angles. */}
+            {mascotte ? null : (
+              <>
+                <Valeur libelle="Tête" valeur={degres(etat.headAngle)} />
+                <Valeur libelle="Tronc" valeur={degres(etat.trunkAngle)} />
+              </>
+            )}
+            <Valeur
+              libelle="Score de la période"
+              valeur={etat.score === null ? '—' : `${etat.score} %`}
+            />
           </View>
           <Text style={[styles.note, silencieux && styles.alerte]}>
             Dernière image {ilYA(etat.receivedAt, maintenant)}

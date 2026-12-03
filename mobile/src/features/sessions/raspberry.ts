@@ -1,4 +1,34 @@
-import type { Device, AnalysisSession } from './types/sessions.types';
+import type { couleursNiveau } from '@/styles/theme';
+
+import type { AnalysisSession, Device, LiveColor, LiveState } from './types/sessions.types';
+
+type NiveauCouleur = keyof typeof couleursNiveau;
+
+const NIVEAUX: Partial<Record<LiveColor, NiveauCouleur>> = {
+  green: 'vert',
+  orange: 'orange',
+  red: 'rouge',
+};
+
+/**
+ * Niveaux du cou et du tronc de la mascotte d'après l'état d'un Pi : la partie
+ * en cause (posture annoncée par le Pi) prend la couleur de l'image, l'autre
+ * reste verte. Ce sont les seuils du Pi, pas ceux du téléphone. null si l'image
+ * n'est pas jugée (mal vue, personne absente) ou sans angles.
+ */
+export function niveauxMascotte(
+  etat: LiveState,
+): { cou: number; tronc: number; niveauCou: NiveauCouleur; niveauTronc: NiveauCouleur } | null {
+  const niveau = NIVEAUX[etat.color];
+  if (!niveau || etat.headAngle === null || etat.trunkAngle === null) return null;
+  const troncEnCause = etat.posture === 'TRUNK_FORWARD' || etat.posture === 'TRUNK_BACKWARD';
+  return {
+    cou: etat.headAngle,
+    tronc: etat.trunkAngle,
+    niveauCou: etat.posture === 'FORWARD_HEAD' ? niveau : 'vert',
+    niveauTronc: troncEnCause ? niveau : 'vert',
+  };
+}
 
 export interface EtatPi {
   libelle: string;

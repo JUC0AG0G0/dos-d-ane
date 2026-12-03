@@ -5,8 +5,17 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { dureeActive, etatPi, pisDuCompte } from '../src/features/sessions/raspberry.ts';
-import type { Device, AnalysisSession } from '../src/features/sessions/types/sessions.types.ts';
+import {
+  dureeActive,
+  etatPi,
+  niveauxMascotte,
+  pisDuCompte,
+} from '../src/features/sessions/raspberry.ts';
+import type {
+  AnalysisSession,
+  Device,
+  LiveState,
+} from '../src/features/sessions/types/sessions.types.ts';
 
 const appareil = (modif: Partial<Device> = {}): Device => ({
   id: 'pi',
@@ -83,4 +92,40 @@ test('dureeActive : arrêtée à la fin, 0 avant le lancement', () => {
   const finie = session({ status: 'ended', endedAt: '2026-12-03T10:10:00.000Z' });
   assert.equal(dureeActive(finie, a('12:00:00')), 600);
   assert.equal(dureeActive(session({ status: 'setup', startedAt: null }), a('10:05:00')), 0);
+});
+
+const etatDirect = (modif: Partial<LiveState>): LiveState => ({
+  sessionId: 's',
+  deviceId: 'pi',
+  at: '2026-12-03T10:00:00.000Z',
+  receivedAt: '2026-12-03T10:00:00.000Z',
+  color: 'green',
+  posture: 'GOOD',
+  headAngle: 85,
+  trunkAngle: 5,
+  score: 90,
+  ...modif,
+});
+
+test('niveauxMascotte : seule la partie en cause prend la couleur du Pi', () => {
+  assert.deepEqual(niveauxMascotte(etatDirect({})), {
+    cou: 85,
+    tronc: 5,
+    niveauCou: 'vert',
+    niveauTronc: 'vert',
+  });
+  const tete = niveauxMascotte(etatDirect({ color: 'orange', posture: 'FORWARD_HEAD' }));
+  assert.equal(tete?.niveauCou, 'orange');
+  assert.equal(tete?.niveauTronc, 'vert');
+  const avachi = niveauxMascotte(
+    etatDirect({ color: 'red', posture: 'TRUNK_BACKWARD', trunkAngle: -35 }),
+  );
+  assert.equal(avachi?.niveauTronc, 'rouge');
+  assert.equal(avachi?.tronc, -35);
+});
+
+test('niveauxMascotte : rien pour une image mal vue, absente ou sans angles', () => {
+  assert.equal(niveauxMascotte(etatDirect({ color: 'ignored', posture: null })), null);
+  assert.equal(niveauxMascotte(etatDirect({ color: 'absent', posture: null })), null);
+  assert.equal(niveauxMascotte(etatDirect({ headAngle: null })), null);
 });
