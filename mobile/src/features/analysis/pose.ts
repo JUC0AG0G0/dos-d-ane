@@ -1,16 +1,18 @@
 /*
- * Caméra -> MoveNet (TensorFlow.js) -> points dessinés sur un canvas.
+ * Caméra -> modèle d'IA choisi dans l'app (MoveNet Lightning ou Thunder, via
+ * TensorFlow.js) -> points dessinés sur un canvas.
  * L'image est toujours capturée au format 3/4 (portrait), quel que soit l'appareil.
  * Aucune image n'est enregistrée ni envoyée : chaque image sert au rendu et à
- * l'inférence, puis est jetée. Seul le modèle MoveNet est téléchargé (tfhub.dev).
+ * l'inférence, puis est jetée. Seul le modèle est téléchargé (tfhub.dev).
  */
 import * as poseDetection from '@tensorflow-models/pose-detection';
 import '@tensorflow/tfjs-backend-webgl';
 import '@tensorflow/tfjs-converter';
 import * as tf from '@tensorflow/tfjs-core';
 
-import { cadrer, type Cadrage } from './cadrage';
+import { cadrer, pointsDansImage, type Cadrage } from './cadrage';
 import type { EtatTelephone, MessagePage } from './messages';
+import { lireModele, MODELES } from './modeles';
 import * as Posture from './posture';
 import type { Analyse, Point } from './posture';
 
@@ -39,7 +41,7 @@ const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;
 /**
  * Format natif des capteurs d'iPhone (4:3), demandé dans le sens du capteur :
  * téléphone tenu droit, iOS le livre en 480×640, soit du 3/4 sans recadrage.
- * 640 px suffisent à MoveNet Lightning, qui travaille en 192 px.
+ * 640 px suffisent à MoveNet, qui travaille en 192 px (Lightning) ou 256 px (Thunder).
  */
 const CAPTURE = { largeur: 640, hauteur: 480 };
 /** 4 mesures par seconde au plus : assez pour un affichage vivant, sans saturer le pont WebView. */
@@ -50,12 +52,15 @@ const image = document.createElement('canvas');
 const ctxImage = image.getContext('2d') as CanvasRenderingContext2D;
 let cadrage: Cadrage = { x: 0, y: 0, largeur: 0, hauteur: 0 };
 
+const MODELE = lireModele(new URLSearchParams(location.search).get('modele'));
 const SEUIL = Posture.CONFIG.minKeypointScore;
 const lisseur = Posture.creerLisseur();
 const suiveurCote = Posture.creerSuiveurCote();
 
 let enPause = false;
 let dernierEnvoi = 0;
+let ips: number | undefined;
+let imagesDepuis = { debut: 0, nombre: 0 };
 let precedente: Analyse | undefined;
 const telephone: { inclinaison: number; etat: EtatTelephone } = { inclinaison: 0, etat: 'inconnu' };
 
@@ -63,19 +68,25 @@ function envoyer(message: MessagePage) {
   fenetre.ReactNativeWebView?.postMessage(JSON.stringify(message));
 }
 
-/** Mesures du moment, envoyées à l'app ; `analyse` à null quand personne n'est détecté. */
-function envoyerMesure(analyse: Analyse | null) {
+/**
+ * Mesures du moment, envoyées à l'app ; `analyse` à null quand personne n'est
+ * détecté. `keypoints` : points lissés, dans le repère de l'image analysée ;
+ * seuls les 3 points mesurés (oreille, épaule, hanche du côté filmé) partent.
+ */
+function envoyerMesure(analyse: Analyse | null, keypoints: Point[] = []) {
   const maintenant = performance.now();
   if (maintenant - dernierEnvoi < INTERVALLE_ENVOI_MS) return;
   dernierEnvoi = maintenant;
   if (!analyse) {
-    envoyer({ type: 'mesure', personne: false, telephone: telephone.etat });
+    envoyer({ type: 'mesure', personne: false, telephone: telephone.etat, ips });
     return;
   }
+  const mesures: string[] = Object.values(Posture.POINTS_PAR_COTE[analyse.cote]);
   envoyer({
     type: 'mesure',
     personne: true,
     telephone: telephone.etat,
+    ips,
     inclinaison: Math.round(telephone.inclinaison),
     cote: analyse.cote,
     cou: { angle: analyse.cou.angle, niveau: analyse.cou.niveau },
@@ -84,6 +95,12 @@ function envoyerMesure(analyse: Analyse | null) {
       niveau: analyse.tronc.niveau,
       sens: analyse.tronc.sens,
     },
+    image: { largeur: cadrage.largeur, hauteur: cadrage.hauteur },
+    points: pointsDansImage(
+      keypoints.filter((kp) => kp.name && mesures.includes(kp.name)),
+      cadrage,
+      SEUIL,
+    ),
   });
 }
 
@@ -95,6 +112,7 @@ fenetre.PoseControle = {
   },
   reprendre() {
     enPause = false;
+    imagesDepuis = { debut: 0, nombre: 0 };
   },
   telephone(inclinaison, etat) {
     telephone.inclinaison = inclinaison;
@@ -174,13 +192,17 @@ async function chargerModele(): Promise<Detecteur | null> {
     return null;
   }
 
-  etat('Téléchargement du modèle MoveNet…');
+  const nom = MODELES[MODELE].nom;
+  etat(`Téléchargement du modèle ${nom}…`);
   try {
     return await poseDetection.createDetector(poseDetection.SupportedModels.MoveNet, {
-      modelType: poseDetection.movenet.modelType.SINGLEPOSE_LIGHTNING,
+      modelType:
+        MODELE === 'thunder'
+          ? poseDetection.movenet.modelType.SINGLEPOSE_THUNDER
+          : poseDetection.movenet.modelType.SINGLEPOSE_LIGHTNING,
     });
   } catch (err) {
-    signalerEchec('Chargement de MoveNet', err);
+    signalerEchec(`Chargement de ${nom}`, err);
     return null;
   }
 }
@@ -237,6 +259,18 @@ function segment(a: Point | undefined, b: Point | undefined, couleur: string) {
   ctx.stroke();
 }
 
+/** Compte une image analysée ; `ips` est recalculé chaque seconde. */
+function compterImage() {
+  const maintenant = performance.now();
+  if (!imagesDepuis.debut) imagesDepuis.debut = maintenant;
+  imagesDepuis.nombre++;
+  const ecoule = maintenant - imagesDepuis.debut;
+  if (ecoule >= 1000) {
+    ips = Math.round((imagesDepuis.nombre * 1000) / ecoule);
+    imagesDepuis = { debut: maintenant, nombre: 0 };
+  }
+}
+
 /**
  * Une image par tour d'affichage : détection, lissage, analyse, dessin et envoi.
  * Quand personne n'est détecté, le lissage repart de zéro pour que les points
@@ -256,6 +290,7 @@ async function boucle(detecteur: Detecteur) {
       etat('Inférence échouée : ' + (err instanceof Error ? err.message : String(err)), true);
       return;
     }
+    compterImage();
 
     const brut = poses[0]?.keypoints;
     if (brut) {
@@ -267,7 +302,7 @@ async function boucle(detecteur: Detecteur) {
       });
       precedente = analyse;
       dessiner(keypoints, analyse);
-      envoyerMesure(analyse);
+      envoyerMesure(analyse, keypoints);
     } else {
       lisseur.reinitialiser();
       suiveurCote.reinitialiser();
@@ -286,8 +321,8 @@ async function main() {
   if (!(await demarrerCamera())) return;
   const detecteur = await chargerModele();
   if (!detecteur) return;
-  etat('Modèle prêt — backend ' + tf.getBackend() + '.');
-  envoyer({ type: 'pret', message: 'camera + movenet OK' });
+  etat(`${MODELES[MODELE].nom} prêt — backend ${tf.getBackend()}.`);
+  envoyer({ type: 'pret', message: `caméra + ${MODELES[MODELE].nom} OK` });
   await boucle(detecteur);
 }
 

@@ -1,9 +1,9 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Carte } from '@/components/elements';
+import { formaterHeure } from '@/utils/duree';
 import { couleurs, polices } from '@/styles/theme';
 
-import { heure } from '../libelles';
 import type { PostureSummary } from '../types/sessions.types';
 
 /** Score de chaque période de 5 min : la posture se dégrade-t-elle au fil de la session ? */
@@ -26,8 +26,8 @@ export function CarteScores({ resumes }: { resumes: PostureSummary[] }) {
       </View>
       {premier && dernier ? (
         <View style={styles.heures}>
-          <Text style={styles.note}>{heure(premier.periodStart)}</Text>
-          <Text style={styles.note}>{heure(dernier.periodEnd)}</Text>
+          <Text style={styles.note}>{formaterHeure(Date.parse(premier.periodStart))}</Text>
+          <Text style={styles.note}>{formaterHeure(Date.parse(dernier.periodEnd))}</Text>
         </View>
       ) : null}
       <Text style={styles.note}>Barre grise : pas de score (image mal vue ou absent).</Text>

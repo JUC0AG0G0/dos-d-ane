@@ -34,34 +34,6 @@ export function ilYA(date: string, maintenant: number): string {
   return `il y a ${Math.floor(secondes / 3600)} h`;
 }
 
-const JOURS = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
-const MOIS = [
-  'janv.',
-  'févr.',
-  'mars',
-  'avr.',
-  'mai',
-  'juin',
-  'juil.',
-  'août',
-  'sept.',
-  'oct.',
-  'nov.',
-  'déc.',
-];
-
-/** « mar. 3 déc. », à l'heure du téléphone. */
-export function jour(date: string): string {
-  const d = new Date(date);
-  return `${JOURS[d.getDay()]} ${d.getDate()} ${MOIS[d.getMonth()]}`;
-}
-
-/** « 14:05 », à l'heure du téléphone. */
-export function heure(date: string): string {
-  const d = new Date(date);
-  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-}
-
 /** « 45 s », « 4 min 10 s » : une alerte dure souvent moins d'une minute. */
 export function dureeAlerte(secondes: number): string {
   if (secondes < 60) return `${secondes} s`;

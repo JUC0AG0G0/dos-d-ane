@@ -1,4 +1,4 @@
-import type { Device, SessionDetail } from './types/sessions.types';
+import type { Device, AnalysisSession } from './types/sessions.types';
 
 export interface EtatPi {
   libelle: string;
@@ -40,7 +40,7 @@ export function etatPi(pi: Device): EtatPi {
 }
 
 /** Durée active en secondes (pauses non comprises), comme le serveur la calcule. */
-export function dureeActive(session: SessionDetail, maintenant: number): number {
+export function dureeActive(session: AnalysisSession, maintenant: number): number {
   if (!session.startedAt) return 0;
   const fin = session.endedAt ? Date.parse(session.endedAt) : maintenant;
   const pauses = session.pauses.reduce(

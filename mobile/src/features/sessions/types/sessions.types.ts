@@ -1,10 +1,61 @@
 /**
- * Sessions lancées sur un Raspberry Pi (mêmes réponses que pour le site).
- * Une session « téléphone » reste sur le téléphone et n'utilise pas ces types.
+ * Corps et réponses de l'API des sessions d'analyse, alignés sur les DTO de
+ * server/src/analysis et server/src/devices. Les réponses sont réduites aux
+ * champs que l'app utilise.
  */
 
 /** setup : en préparation ; running : en cours ; paused : en pause ; ended : terminée. */
-export type SessionStatus = 'setup' | 'running' | 'paused' | 'ended';
+export type AnalysisSessionStatus = 'setup' | 'running' | 'paused' | 'ended';
+
+export interface SessionDevice {
+  id: string;
+  name: string;
+  /** raspberry, mobile, web, desktop. */
+  type: string;
+  /** Alertes de posture (Raspberry Pi). */
+  alertCount: number;
+  /** Retrait de la session (ou fin de la session) ; null si actif. */
+  leftAt: string | null;
+}
+
+export interface SessionPause {
+  startedAt: string;
+  endedAt: string | null;
+}
+
+/** Détail d'une session (GET /analysis-sessions/:id et réponses des commandes). */
+export interface AnalysisSession {
+  id: string;
+  status: AnalysisSessionStatus;
+  createdAt: string;
+  startedAt: string | null;
+  endedAt: string | null;
+  /** Durée active (pauses non comprises), null en préparation. */
+  durationSeconds: number | null;
+  pausedSeconds: number;
+  pausedSince: string | null;
+  captureCount: number;
+  /** Alertes de posture des Raspberry Pi. */
+  alertCount: number;
+  /** % du temps suivi en bonne posture (résumés des Pi) ; null sans résumé. */
+  score: number | null;
+  devices: SessionDevice[];
+  pauses: SessionPause[];
+}
+
+/** Session dans une liste (GET /analysis-sessions). */
+export interface SessionSummary {
+  id: string;
+  status: AnalysisSessionStatus;
+  startedAt: string | null;
+  endedAt: string | null;
+  /** Durée active (pauses non comprises), null en préparation. */
+  durationSeconds: number | null;
+  alertCount: number;
+  /** % du temps suivi en bonne posture (résumés des Pi) ; null sans résumé. */
+  score: number | null;
+  devices: { id: string; name: string; type: string }[];
+}
 
 /** Clé d'un Raspberry Pi ; null pour un autre appareil. */
 export type KeyStatus = 'active' | 'pending' | 'revoked' | null;
@@ -26,50 +77,47 @@ export interface Device {
   online: boolean | null;
 }
 
-export interface SessionDevice {
+// --- Captures (sessions avec la caméra du téléphone) -------------------------
+
+export interface CaptureSummary {
   id: string;
-  name: string;
-  type: string;
-  alertCount: number;
-  joinedAt: string;
-  /** Retrait de la session (ou fin de la session) ; null si actif. */
-  leftAt: string | null;
+  deviceId: string;
+  capturedAt: string;
+  keypointCount: number;
 }
 
-/** Session dans une liste (GET /analysis-sessions). */
-export interface SessionSummary {
-  id: string;
-  status: SessionStatus;
-  startedAt: string | null;
-  endedAt: string | null;
-  /** Durée active (pauses non comprises), null en préparation. */
-  durationSeconds: number | null;
-  alertCount: number;
-  /** % du temps suivi en bonne posture (résumés des Pi) ; null sans résumé. */
-  score: number | null;
-  devices: { id: string; name: string; type: string }[];
+export interface CapturePage {
+  items: CaptureSummary[];
+  nextCursor: string | null;
 }
 
-export interface SessionPause {
-  startedAt: string;
-  endedAt: string | null;
+export interface Keypoint {
+  bodyPart: string;
+  x: number;
+  y: number;
+  confidence: number | null;
 }
 
-export interface SessionDetail {
+export interface Capture {
   id: string;
-  status: SessionStatus;
-  createdAt: string;
-  startedAt: string | null;
-  endedAt: string | null;
-  /** Durée active (pauses non comprises), null en préparation. */
-  durationSeconds: number | null;
-  pausedSeconds: number;
-  pausedSince: string | null;
-  alertCount: number;
-  /** % du temps suivi en bonne posture (résumés des Pi) ; null sans résumé. */
-  score: number | null;
-  devices: SessionDevice[];
-  pauses: SessionPause[];
+  capturedAt: string;
+  imageWidth: number;
+  imageHeight: number;
+  keypoints: Keypoint[];
+}
+
+export interface KeypointInput {
+  bodyPart: string;
+  x: number;
+  y: number;
+  confidence?: number;
+}
+
+export interface CaptureInput {
+  capturedAt: string;
+  imageWidth: number;
+  imageHeight: number;
+  keypoints: KeypointInput[];
 }
 
 // --- En direct (flux /live, envoyé par un Raspberry Pi) ----------------------
@@ -97,7 +145,7 @@ export interface LiveState {
 }
 
 /** Statut annoncé par le flux : deleted si la session a été supprimée. */
-export type LiveStatus = SessionStatus | 'deleted';
+export type LiveStatus = AnalysisSessionStatus | 'deleted';
 
 export type PostureEventType = 'FORWARD_HEAD' | 'TRUNK_FORWARD' | 'TRUNK_BACKWARD' | 'IMMOBILE';
 

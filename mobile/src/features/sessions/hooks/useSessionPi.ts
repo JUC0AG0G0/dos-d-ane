@@ -2,19 +2,19 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert } from 'react-native';
 
 import { sessionsService } from '../services/sessions.service';
-import type { SessionDetail } from '../types/sessions.types';
+import type { AnalysisSession } from '../types/sessions.types';
 
 const RELECTURE_MS = 15 * 1000;
 
 type Etat =
   | { statut: 'lancement' }
   | { statut: 'erreur'; message: string }
-  | { statut: 'ok'; session: SessionDetail };
+  | { statut: 'ok'; session: AnalysisSession };
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
 /** Crée la session avec ce Pi et la lance ; supprimée si le lancement échoue. */
-async function lancer(piId: string): Promise<SessionDetail> {
+async function lancer(piId: string): Promise<AnalysisSession> {
   const creee = await sessionsService.create([piId]);
   try {
     return await sessionsService.start(creee.id);
@@ -63,7 +63,7 @@ export function useSessionPi(piId: string, sessionId?: string) {
   }, [recharger, terminee]);
 
   const agir = useCallback(
-    async (action: (id: string) => Promise<SessionDetail>) => {
+    async (action: (id: string) => Promise<AnalysisSession>) => {
       if (!id) return;
       setOccupe(true);
       try {

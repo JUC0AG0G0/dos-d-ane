@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { sessionsService } from '../services/sessions.service';
-import type { PostureEvent, PostureSummary, SessionDetail } from '../types/sessions.types';
+import type { PostureEvent, PostureSummary, AnalysisSession } from '../types/sessions.types';
 
 /** Un résumé arrive toutes les 5 min : inutile de relire plus souvent. */
 const RELECTURE_MS = 30 * 1000;
@@ -15,7 +15,7 @@ const RELECTURE_APRES_ARRET_MS = 3000;
  * relus toutes les 30 s pendant la session, toutes les 3 s juste après l'arrêt.
  * `resumes` null tant que le premier chargement n'est pas fini.
  */
-export function useBilan(session: SessionDetail | null) {
+export function useBilan(session: AnalysisSession | null) {
   const [resumes, setResumes] = useState<PostureSummary[] | null>(null);
   const [alertes, setAlertes] = useState<PostureEvent[]>([]);
   const [erreur, setErreur] = useState(false);

@@ -1,10 +1,11 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Carte } from '@/components/elements';
+import { formaterHeure } from '@/utils/duree';
 import { couleurs, couleursNiveau, polices, rayons } from '@/styles/theme';
 
 import { dureeLisible, totauxPosture } from '../bilan';
-import { COULEURS, heure } from '../libelles';
+import { COULEURS } from '../libelles';
 import type { LiveColor, PostureSummary } from '../types/sessions.types';
 
 /** Ordre de la barre et de la légende ; « absent » plus clair que « mal vue ». */
@@ -41,7 +42,7 @@ export function CarteBilan({
         <Text style={styles.note}>
           {enCours
             ? dernier
-              ? `Depuis le début, jusqu’à ${heure(dernier.periodEnd)} · un bilan toutes les 5 min`
+              ? `Depuis le début, jusqu’à ${formaterHeure(Date.parse(dernier.periodEnd))} · un bilan toutes les 5 min`
               : 'Depuis le début de la session'
             : 'Sur toute la session'}
         </Text>

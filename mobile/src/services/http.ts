@@ -60,6 +60,18 @@ export async function request<T>(method: Method, path: string, body?: unknown): 
 }
 
 /**
+ * Adresse et en-têtes d'un fichier de l'API, pour un composant qui le charge
+ * lui-même (Image, vidéo) sans passer par `request` : il faut lui donner le jeton.
+ */
+export function sourceApi(path: string): { uri: string; headers: Record<string, string> } {
+  const token = jetonActuel();
+  return {
+    uri: `${env.apiUrl}${path}`,
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  };
+}
+
+/**
  * Suit un flux Server-Sent Events jusqu'à sa fermeture ou `signal.abort()`.
  * Le fetch de React Native ne lit pas une réponse au fil de l'eau : celui
  * d'Expo, oui.

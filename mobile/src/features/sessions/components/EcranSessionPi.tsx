@@ -21,13 +21,13 @@ import { useBilan } from '../hooks/useBilan';
 import { useDirect } from '../hooks/useDirect';
 import { useSessionPi } from '../hooks/useSessionPi';
 import { dureeActive } from '../raspberry';
-import type { SessionStatus } from '../types/sessions.types';
+import type { AnalysisSessionStatus } from '../types/sessions.types';
 import { CarteAlertes } from './CarteAlertes';
 import { CarteBilan } from './CarteBilan';
 import { CarteDirect } from './CarteDirect';
 import { CarteScores } from './CarteScores';
 
-const STATUTS: Record<SessionStatus, { libelle: string; texte: string }> = {
+const STATUTS: Record<AnalysisSessionStatus, { libelle: string; texte: string }> = {
   setup: { libelle: 'En préparation', texte: 'La session n’est pas encore lancée.' },
   running: {
     libelle: 'En cours',

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { dureeActive, etatPi, pisDuCompte } from '../src/features/sessions/raspberry.ts';
-import type { Device, SessionDetail } from '../src/features/sessions/types/sessions.types.ts';
+import type { Device, AnalysisSession } from '../src/features/sessions/types/sessions.types.ts';
 
 const appareil = (modif: Partial<Device> = {}): Device => ({
   id: 'pi',
@@ -21,7 +21,7 @@ const appareil = (modif: Partial<Device> = {}): Device => ({
   ...modif,
 });
 
-const session = (modif: Partial<SessionDetail> = {}): SessionDetail => ({
+const session = (modif: Partial<AnalysisSession> = {}): AnalysisSession => ({
   id: 's',
   status: 'running',
   createdAt: '2026-12-03T10:00:00.000Z',
@@ -30,6 +30,7 @@ const session = (modif: Partial<SessionDetail> = {}): SessionDetail => ({
   durationSeconds: 0,
   pausedSeconds: 0,
   pausedSince: null,
+  captureCount: 0,
   alertCount: 0,
   score: null,
   devices: [],

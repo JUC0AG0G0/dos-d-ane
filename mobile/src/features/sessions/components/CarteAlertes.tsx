@@ -1,9 +1,10 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Carte } from '@/components/elements';
+import { formaterHeure } from '@/utils/duree';
 import { couleurs, couleursNiveau, polices, rayons } from '@/styles/theme';
 
-import { ALERTES, dureeAlerte, heure } from '../libelles';
+import { ALERTES, dureeAlerte } from '../libelles';
 import type { PostureEvent } from '../types/sessions.types';
 
 /** Alertes du Raspberry Pi pendant la session, la plus récente en premier. */
@@ -26,8 +27,8 @@ export function CarteAlertes({ alertes }: { alertes: PostureEvent[] }) {
             <View style={styles.textes}>
               <Text style={styles.nom}>{ALERTES[alerte.type] ?? alerte.type}</Text>
               <Text style={styles.note}>
-                {heure(alerte.startedAt)}
-                {alerte.endedAt ? ` → ${heure(alerte.endedAt)}` : ''}
+                {formaterHeure(Date.parse(alerte.startedAt))}
+                {alerte.endedAt ? ` → ${formaterHeure(Date.parse(alerte.endedAt))}` : ''}
               </Text>
             </View>
             {alerte.endedAt ? (
