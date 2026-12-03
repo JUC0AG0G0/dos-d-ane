@@ -9,7 +9,7 @@
  * Aucun import : ce fichier doit rester utilisable partout tel quel.
  */
 
-export type Niveau = 'vert' | 'orange' | 'rouge' | 'gris';
+export type Niveau = 'vert' | 'rouge' | 'gris';
 export type Cote = 'gauche' | 'droite';
 export type SensTronc = 'avant' | 'arriere' | null;
 
@@ -20,14 +20,12 @@ type RegleCommune = { label: string; approximation: string };
 export type RegleGrandEstMieux = RegleCommune & {
   sens: 'plusGrandEstMieux';
   vertAuDessusDe: number;
-  orangeAuDessusDe: number;
 };
 export type ReglePetitEstMieux = RegleCommune & {
   sens: 'plusPetitEstMieux';
   vertEnDessousDe: number;
-  orangeEnDessousDe: number;
 };
-/** Vert seulement entre deux limites, orange puis rouge de chaque côté. */
+/** Vert seulement entre deux limites, rouge de chaque côté. */
 export type ReglePlage = RegleCommune &
   Omit<RegleGrandEstMieux, 'sens' | keyof RegleCommune> &
   Omit<ReglePetitEstMieux, 'sens' | keyof RegleCommune> & { sens: 'plage' };
@@ -50,7 +48,7 @@ export const CONFIG = {
   coteImagesPourChanger: 10,
 
   // Une couleur ne change que si l'angle dépasse le seuil d'au moins 2° :
-  // évite le clignotement vert/orange autour d'une borne. Choisi à la main.
+  // évite le clignotement vert/rouge autour d'une borne. Choisi à la main.
   margeNiveau: 2,
 
   // Rotation appliquée aux points = correctionInclinaison × inclinaison du
@@ -63,15 +61,13 @@ export const CONFIG = {
     sens: 'plage',
     // 50° : seuil le plus courant dans la littérature sur l'angle
     // craniovertébral (44 à 55° selon les auteurs), validé par le test du
-    // 13/10/2026 (mobile/README.md, « Validation des seuils »).
+    // 13/10/2026 (mobile/README.md, « Validation des seuils ») ; même seuil
+    // « tête » que le Pi (edge/posture/regles.py).
     vertAuDessusDe: 50,
-    // 45° : bas de la fourchette de la littérature.
-    orangeAuDessusDe: 45,
     // Au-delà de 90°, l'oreille est derrière l'épaule : tête en arrière, que
-    // RULA pénalise aussi. 95° et 105° : PROVISOIRES, choisis à la main,
-    // à valider par un nouveau test avec des volontaires.
+    // RULA pénalise aussi. 95° : PROVISOIRE, choisi à la main, à valider par un
+    // nouveau test avec des volontaires.
     vertEnDessousDe: 95,
-    orangeEnDessousDe: 105,
     // APPROXIMATION ASSUMÉE : le vrai angle craniovertébral se mesure depuis C7.
     // MoveNet ne donne pas C7, on prend l'épaule à la place : les valeurs
     // absolues ne sont donc PAS comparables à celles de la littérature.
@@ -81,10 +77,9 @@ export const CONFIG = {
   tronc: {
     label: 'Tronc',
     sens: 'plusPetitEstMieux',
-    // 20° : ISO 11226 et RULA ; 10° : choisi à la main. Les deux validés par
-    // le test du 13/10/2026.
-    vertEnDessousDe: 10,
-    orangeEnDessousDe: 20,
+    // 20° : ISO 11226 et RULA, validé par le test du 13/10/2026 ; même seuil
+    // « tronc » que le Pi (edge/posture/regles.py).
+    vertEnDessousDe: 20,
     approximation: 'epaule-hanche en 2D, sans correction de perspective',
   } satisfies ReglePetitEstMieux,
 };
@@ -98,7 +93,6 @@ export const POINTS_PAR_COTE: Record<Cote, NomsPoints> = {
 
 export const COULEURS: Record<Niveau, string> = {
   vert: '#2ecc71',
-  orange: '#f39c12',
   rouge: '#e74c3c',
   gris: '#9aa0a6',
 };
@@ -238,30 +232,19 @@ export function sensTronc(
 }
 
 /**
- * Classe un angle en 'vert' | 'orange' | 'rouge'.
+ * Classe un angle en 'vert' (bonne posture) ou 'rouge' (mauvaise).
  * `angle` à null/undefined/NaN -> 'gris' (non mesurable).
- * Une plage (cou) prend le pire des deux côtés : trop petit ou trop grand.
  *
  * Convention aux bornes (choisie, et testée dans tests/posture.test.ts) :
- * la zone verte est STRICTE, donc une valeur pile sur une borne tombe en orange.
- *   cou   : 50 et 95 -> orange (vert seulement entre les deux)
- *   tronc : 10 -> orange, 20 -> orange (vert seulement si < 10)
+ * la zone verte est STRICTE, donc une valeur pile sur une borne tombe en rouge.
+ *   cou   : 50 et 95 -> rouge (vert seulement entre les deux)
+ *   tronc : 20 -> rouge (vert seulement si < 20)
  */
 export function classer(angle: number | null | undefined, regle: Regle): Niveau {
   if (angle === null || angle === undefined || !isFinite(angle)) return 'gris';
-  if (regle.sens === 'plage') {
-    const bas = classer(angle, { ...regle, sens: 'plusGrandEstMieux' });
-    const haut = classer(angle, { ...regle, sens: 'plusPetitEstMieux' });
-    return ORDRE_GRAVITE[bas] >= ORDRE_GRAVITE[haut] ? bas : haut;
-  }
-  if (regle.sens === 'plusGrandEstMieux') {
-    if (angle > regle.vertAuDessusDe) return 'vert';
-    if (angle >= regle.orangeAuDessusDe) return 'orange';
-    return 'rouge';
-  }
-  if (angle < regle.vertEnDessousDe) return 'vert';
-  if (angle <= regle.orangeEnDessousDe) return 'orange';
-  return 'rouge';
+  const assezGrand = regle.sens === 'plusPetitEstMieux' || angle > regle.vertAuDessusDe;
+  const assezPetit = regle.sens === 'plusGrandEstMieux' || angle < regle.vertEnDessousDe;
+  return assezGrand && assezPetit ? 'vert' : 'rouge';
 }
 
 /**
@@ -383,7 +366,7 @@ export function couleurPoint(
   return '#ffffff';
 }
 
-const ORDRE_GRAVITE: Record<Niveau, number> = { vert: 0, orange: 1, rouge: 2, gris: -1 };
+const ORDRE_GRAVITE: Record<Niveau, number> = { vert: 0, rouge: 1, gris: -1 };
 
 function pireCouleur(a: Niveau, b: Niveau): string {
   const na = ORDRE_GRAVITE[a];

@@ -3,7 +3,7 @@ import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-na
 import { WebView } from 'react-native-webview';
 
 import { Pastille } from '@/components/elements';
-import { lireMessagePage } from '@/features/analysis';
+import { lireMessagePage, MODELES, type Modele } from '@/features/analysis';
 import { couleurs, polices, rayons } from '@/styles/theme';
 
 import { commandeTelephone, useTelephone } from '../hooks/useTelephone';
@@ -14,27 +14,34 @@ import { PastilleAngle } from './PastilleAngle';
 export type CommandesCamera = { pause: () => void; reprendre: () => void };
 
 /**
- * Caméra frontale + analyse MoveNet (public/pose.html), avec
- * les pastilles « Vue de profil », « Cou », « Tronc » par-dessus. Chaque
- * mesure (environ 4 par seconde) est remontée par `onMesure`. Aucune image ne
- * sort de la page : seuls les angles et leurs niveaux remontent.
+ * Caméra frontale + analyse par le modèle `modele` (public/pose.html), avec
+ * les pastilles « Vue de profil », « Cou », « Tronc » par-dessus, et le modèle
+ * avec ses images par seconde en bas. Chaque mesure (environ 4 par seconde) est
+ * remontée par `onMesure`. Aucune image ne sort de la page : seuls les angles
+ * et leurs niveaux remontent.
  */
 export function CameraAnalyse({
+  modele,
   onMesure,
   onErreur,
   style,
   ref,
 }: {
+  modele: Modele;
   onMesure: (mesure: Mesure) => void;
   onErreur?: (message: string) => void;
   style?: StyleProp<ViewStyle>;
   ref?: Ref<CommandesCamera>;
 }) {
-  // <object> : le défaut de react-native-webview 14 (P = undefined) rend toutes les props never.
+  // WebView<object> et non WebView : sans paramètre, ses props valent
+  // `WebViewProps & undefined`, soit never avec les types de React 19.3.
   const webview = useRef<WebView<object>>(null);
   const [mesure, setMesure] = useState<Mesure | null>(null);
 
-  const url = useMemo(() => urlPageParDefaut(), []);
+  const url = useMemo(() => {
+    const page = urlPageParDefaut();
+    return page ? `${page}?modele=${modele}` : '';
+  }, [modele]);
   const securise = url.startsWith('https://');
   // La WebView ne doit naviguer que sur cette origine : c'est à elle seule que
   // la caméra est accordée.
@@ -57,7 +64,7 @@ export function CameraAnalyse({
   return (
     <View style={[styles.zone, style]}>
       {securise ? (
-        <WebView<object>
+        <WebView
           ref={webview}
           style={styles.webview}
           source={{ uri: url }}
@@ -106,6 +113,14 @@ export function CameraAnalyse({
           </>
         ) : null}
       </View>
+
+      {securise ? (
+        <View style={styles.modele} pointerEvents="none">
+          <Pastille
+            texte={`${MODELES[modele].nom}${mesure?.ips ? ` · ${mesure.ips} img/s` : ''}`}
+          />
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -140,4 +155,5 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   pastilles: { position: 'absolute', top: 13, left: 13, gap: 8, alignItems: 'flex-start' },
+  modele: { position: 'absolute', bottom: 13, left: 13 },
 });
