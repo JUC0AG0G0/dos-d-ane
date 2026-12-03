@@ -15,17 +15,19 @@ export type EtatTelephone = 'stable' | 'mouvement' | 'penche' | 'inconnu';
 export type PointCorps = { nom: string; x: number; y: number; confiance: number };
 
 /**
- * Mesure du moment, environ 4 fois par seconde. `inclinaison` : degrés dont
+ * Mesure du moment, environ 4 fois par seconde. `ips` : images analysées par
+ * seconde par le modèle, sur la dernière seconde. `inclinaison` : degrés dont
  * penche le téléphone, déjà corrigés dans les angles. `image` et `points` :
  * taille de l'image analysée et les 3 points mesurés (oreille, épaule, hanche
  * du côté filmé) s'ils sont fiables, non redressés, pour le serveur.
  */
 export type MessageMesure =
-  | { type: 'mesure'; personne: false; telephone: EtatTelephone }
+  | { type: 'mesure'; personne: false; telephone: EtatTelephone; ips?: number }
   | {
       type: 'mesure';
       personne: true;
       telephone: EtatTelephone;
+      ips?: number;
       inclinaison: number;
       cote: Cote;
       cou: { angle: number | null; niveau: Niveau };

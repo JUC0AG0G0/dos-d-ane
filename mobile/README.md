@@ -7,8 +7,8 @@ colorés selon la posture, **dans Expo Go uniquement** (pas de development build
 Aucune image n'est enregistrée ni envoyée : les images servent à l'affichage et au calcul, puis
 sont jetées. Seules la position de 3 points du corps (oreille, épaule, hanche), toutes les 30 s,
 partent au serveur (voir [Envoi au serveur](#envoi-au-serveur)). TensorFlow.js est inclus dans la
-page (dépendances npm, compilées par esbuild) ; seul le modèle MoveNet est téléchargé (tfhub.dev →
-Kaggle), au premier chargement de la page.
+page (dépendances npm, compilées par esbuild) ; seul le modèle choisi est téléchargé (tfhub.dev →
+Kaggle), au premier chargement de la page (voir [Modèle d'IA](#modèle-dia)).
 
 ## Résultat du test (8 octobre 2026)
 
@@ -74,14 +74,18 @@ Le script attend que cloudflared annonce sa connexion à Cloudflare avant de lan
 
 | Élément | Version | Pourquoi |
 | --- | --- | --- |
-| Expo SDK | **57** | Expo Go de l'App Store est en **57.0.9** (2026‑09‑02) et ne gère qu'un seul SDK. |
-| `react-native-webview` | **13.16.1** | Version embarquée dans Expo Go 57 (`bundledNativeModules.json`). |
+| Expo SDK | **58** (React Native 0.88, React 19.3) | Expo Go de l'App Store ne gère que le **dernier SDK** : passé de 57 à 58 le 02/12/2026, quand Expo Go s'est mis à jour. |
+| `react-native-webview` | **14.0.1** | Version embarquée dans Expo Go 58 (`bundledNativeModules.json`). Le `ref` est typé `WebView<object>` : avec `WebView` seul, ses props valent `never` sous React 19.3. |
 | TensorFlow.js | **4.22.0** (figée) | Versions figées : un mélange de versions entre `tfjs-core` et `tfjs-converter` casse le chargement du modèle. |
-| `@tensorflow-models/pose-detection` | **2.1.3** | MoveNet SinglePose **Lightning** (le plus rapide). |
-| `expo-notifications` | **~57.0** | Notifications **locales** (alerte de posture) : elles marchent dans Expo Go, contrairement aux notifications push. |
-| `expo-video` | **~57.0** | Vidéos des exercices, chargées avec le jeton de session (`headers`). |
+| `@tensorflow-models/pose-detection` | **2.1.3** | MoveNet SinglePose **Lightning** (le plus rapide) ou **Thunder**, au choix. |
+| `expo-notifications` | **~58.1** | Notifications **locales** (alerte de posture) : elles marchent dans Expo Go, contrairement aux notifications push. |
+| `expo-video` | **~58.0** | Vidéos des exercices, chargées avec le jeton de session (`headers`). |
 
-⚠️ Ne pas passer le projet à un SDK plus récent : l'Expo Go de l'App Store refusera de l'ouvrir.
+⚠️ Le SDK du projet doit suivre celui d'Expo Go de l'App Store : quand Expo Go passe à un nouveau
+SDK, il refuse les projets plus anciens (« Project is incompatible with this version of Expo Go ») et
+on ne peut pas réinstaller une ancienne version sur iPhone. Mise à jour : `npx expo install
+expo@^<SDK>.0.0 --fix`, puis `npx expo-doctor`. Si npm refuse (conflit de dépendances), régénérer
+`node_modules` et `package-lock.json`.
 iOS 16.4 minimum (contrainte d'Expo Go).
 
 ## Commandes
@@ -160,6 +164,23 @@ toutes les 30 s au plus** ([`useSessionServeur.ts`](src/features/sessions/hooks/
 
 La session apparaît sur le site (« Mes sessions ») avec ses captures. Le site ne trace que les
 traits de son squelette standard : l'oreille n'y est pas reliée à l'épaule.
+
+## Modèle d'IA
+
+Le modèle se choisit dans la carte **« Démarrer une session »** (accueil), avant de lancer la
+session ; le choix est retenu sur le téléphone. Il est passé à la page dans son adresse
+(`pose.html?modele=thunder`) : la page ne télécharge que ce modèle-là. Liste dans
+[`modeles.ts`](src/features/analysis/modeles.ts).
+
+| Modèle | Image analysée | Pour |
+| --- | --- | --- |
+| **MoveNet Lightning** (par défaut) | 192 px | le plus rapide |
+| **MoveNet Thunder** | 256 px | plus précis, plus lent et plus gourmand |
+
+Quel que soit le modèle, seuls l'**oreille, l'épaule et la hanche du côté filmé** servent : angles,
+seuils, couleurs, notification, bilan et envoi au serveur ne changent pas. On compare donc les
+modèles seuls. Pendant la session, la caméra affiche le modèle et les **images analysées par
+seconde** ; le bilan garde le modèle et la moyenne des images par seconde.
 
 ## Caméra
 
@@ -343,7 +364,8 @@ src/features/
                                  bilan et liste des sessions
     mesure.ts                    message de posture, capture pour le serveur, suivi de l'alerte
   analysis/                      page d'analyse exécutée dans la WebView (-> public/pose.js)
-    pose.ts                      caméra, MoveNet, dessin du canvas, envoi des mesures à l'app
+    pose.ts                      caméra, modèle d'IA, dessin du canvas, envoi des mesures à l'app
+    modeles.ts                   modèles d'IA proposés et lecture du choix (partagé page ↔ app)
     posture.ts                   angles, seuils, couleurs, sens du tronc (partagé page ↔ app ↔ tests)
     cadrage.ts                   capture recadrée au format 3/4, points ramenés dans l'image
     messages.ts                  forme et lecture des messages page -> app

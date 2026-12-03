@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
 
+import type { Modele } from '@/features/analysis';
 import {
   ajouterEchantillon,
   bilanSession,
@@ -73,14 +74,23 @@ export function useEnregistrementSession() {
     derniere.current = null;
   }, []);
 
-  /** Enregistre la session et son bilan ; renvoie son début, qui l'identifie sur le téléphone. */
+  /**
+   * Enregistre la session et son bilan, avec l'id de la session sur le serveur,
+   * le modèle d'IA et ses images par seconde ; renvoie son début, qui
+   * l'identifie sur le téléphone.
+   */
   const terminer = useCallback(
-    async (secondesActives: number, serveur?: string) => {
+    async (
+      secondesActives: number,
+      { serveur, modele, ips }: { serveur?: string; modele: Modele; ips?: number },
+    ) => {
       termine.current = true;
       await sauvegarder({
         secondes: secondesActives,
         bilan: bilanSession(cumul.current.values()),
+        modele,
         ...(serveur && { serveur }),
+        ...(ips && { ips }),
       });
       return debut.current;
     },

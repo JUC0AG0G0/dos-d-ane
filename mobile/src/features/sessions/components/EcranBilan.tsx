@@ -7,6 +7,7 @@ import { AnneauPourcentage } from '@/components/AnneauPourcentage';
 import { AvertissementSante, Carte } from '@/components/elements';
 import { IconeFermer } from '@/components/icones';
 import { CarteExercice, raison } from '@/features/advice';
+import { MODELES } from '@/features/analysis';
 import { libellePeriode, Repartition } from '@/features/history';
 import { useChargement } from '@/hooks/useChargement';
 import { couleurs, espaces, polices } from '@/styles/theme';
@@ -74,6 +75,14 @@ function Contenu({ bilan }: { bilan: Bilan }) {
           valeur={captures === null ? '—' : String(captures)}
           detail={captures === null ? 'non envoyées' : 'envoyées au serveur'}
         />
+        {session.modele ? (
+          <Tuile
+            large
+            libelle="Modèle d’IA"
+            valeur={MODELES[session.modele].nom}
+            detail={session.ips ? `${session.ips} images analysées par seconde en moyenne` : undefined}
+          />
+        ) : null}
       </View>
 
       {!mesure || mesure.bonne === null ? (
@@ -128,9 +137,19 @@ function Contenu({ bilan }: { bilan: Bilan }) {
 
 const texteAngle = (angle: number | null) => (angle === null ? '—' : `${Math.round(angle)}°`);
 
-function Tuile({ libelle, valeur, detail }: { libelle: string; valeur: string; detail?: string }) {
+function Tuile({
+  libelle,
+  valeur,
+  detail,
+  large,
+}: {
+  libelle: string;
+  valeur: string;
+  detail?: string;
+  large?: boolean;
+}) {
   return (
-    <Carte style={styles.tuile}>
+    <Carte style={[styles.tuile, large && styles.tuileLarge]}>
       <Text style={styles.tuileLibelle}>{libelle}</Text>
       <Text style={styles.tuileValeur}>{valeur}</Text>
       {detail ? <Text style={styles.tuileDetail}>{detail}</Text> : null}
@@ -166,6 +185,7 @@ const styles = StyleSheet.create({
   date: { fontFamily: polices.bold, fontSize: 20, color: couleurs.texte },
   tuiles: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12 },
   tuile: { width: '48%', padding: 16, gap: 2 },
+  tuileLarge: { width: '100%' },
   tuileLibelle: { fontFamily: polices.medium, fontSize: 12, color: couleurs.texteSecondaire },
   tuileValeur: { fontFamily: polices.bold, fontSize: 20, color: couleurs.texte },
   tuileDetail: { fontFamily: polices.regular, fontSize: 11, color: couleurs.texteSecondaire },

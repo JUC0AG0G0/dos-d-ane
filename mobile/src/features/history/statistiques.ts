@@ -11,7 +11,7 @@
  * Fichier sans dépendance React Native : testé par tests/statistiques.test.ts.
  */
 
-import type { Niveau, SensTronc } from '@/features/analysis';
+import type { Modele, Niveau, SensTronc } from '@/features/analysis';
 
 export type Periode = 'jour' | 'semaine' | 'mois';
 
@@ -46,6 +46,8 @@ export type Tranche = {
  * Session terminée. `secondes` : durée active (sans les pauses). `bilan` et
  * `serveur` (id de la session sur le serveur) sont absents des sessions
  * enregistrées avant l'écran de bilan, ou si le serveur était injoignable.
+ * `modele` et `ips` (images analysées par seconde, en moyenne) sont absents des
+ * sessions enregistrées avant le choix du modèle.
  */
 export type SessionEnregistree = {
   debut: number;
@@ -53,6 +55,8 @@ export type SessionEnregistree = {
   secondes: number;
   bilan?: BilanSession;
   serveur?: string;
+  modele?: Modele;
+  ips?: number;
 };
 
 export type Historique = { tranches: Tranche[]; sessions: SessionEnregistree[] };

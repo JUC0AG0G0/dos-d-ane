@@ -1,12 +1,14 @@
 /*
- * Tests de features/analysis/posture.ts : angles, valeurs limites, points
- * manquants, lissage, note, verrouillage du côté, sens du tronc. Ne touche ni à
- * la caméra ni au modèle : c'est le cœur de l'analyse, vérifiable sans téléphone.
+ * Tests de features/analysis/posture.ts et modeles.ts : angles, valeurs
+ * limites, points manquants, lissage, note, verrouillage du côté, sens du
+ * tronc, choix du modèle. Ne touche ni à la caméra ni au modèle : c'est le cœur
+ * de l'analyse, vérifiable sans téléphone.
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import * as Posture from '../src/features/analysis/posture.ts';
+import { lireModele } from '../src/features/analysis/modeles.ts';
 import type { Point } from '../src/features/analysis/posture.ts';
 
 const { CONFIG, classer, angleCou, angleTronc, analyser, choisirCote } = Posture;
@@ -373,4 +375,12 @@ test('analyser : tête en arrière détectée, quel que soit le côté filmé', 
   // Sans nez fiable, on ne sait pas : l'angle reste sous 90°.
   const sansNez = droite.map((p) => (p.name === 'nose' ? { ...p, score: 0.1 } : p));
   assert.ok((analyser(sansNez).cou.angle ?? 0) < 90);
+});
+
+test('modèle d’IA : lu depuis l’adresse de la page, Lightning par défaut', () => {
+  assert.equal(lireModele('thunder'), 'thunder');
+  assert.equal(lireModele('lightning'), 'lightning');
+  assert.equal(lireModele(null), 'lightning');
+  assert.equal(lireModele('yolo'), 'lightning', 'modèle inconnu');
+  assert.equal(lireModele('toString'), 'lightning', 'clé héritée, pas un modèle');
 });
