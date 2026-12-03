@@ -5,6 +5,7 @@ import { AnneauPourcentage } from '@/components/AnneauPourcentage';
 import { Carte, Pastille } from '@/components/elements';
 import { IconeFlecheDroite, IconeFlecheGauche } from '@/components/icones';
 import { Ecran, EnTete } from '@/components/layouts/Ecran';
+import { CarteSessionsPi } from '@/features/sessions';
 import { useChargement } from '@/hooks/useChargement';
 import { couleurs, polices } from '@/styles/theme';
 
@@ -93,7 +94,7 @@ export function EcranResultats() {
         </Carte>
       ) : etat.donnees.bonne === null ? (
         <Carte>
-          <Text style={styles.titreCarte}>Aucune session sur cette période</Text>
+          <Text style={styles.titreCarte}>Aucune session avec ce téléphone sur cette période</Text>
           <Text style={[styles.petit, styles.espaceHaut]}>
             Démarrez une session pour voir vos résultats apparaître ici.
           </Text>
@@ -101,6 +102,8 @@ export function EcranResultats() {
       ) : (
         <Contenu resume={etat.donnees} periode={periode} />
       )}
+
+      <CarteSessionsPi />
     </Ecran>
   );
 }
