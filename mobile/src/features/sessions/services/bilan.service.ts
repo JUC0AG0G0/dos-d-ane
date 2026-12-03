@@ -21,6 +21,15 @@ export async function chargerSessions() {
 }
 
 /**
+ * Sessions terminées sur un Raspberry Pi, gardées par le serveur (absentes de
+ * l'historique du téléphone), de la plus récente à la plus ancienne.
+ */
+export async function chargerSessionsPi() {
+  const sessions = await sessionsService.ended(50);
+  return sessions.filter((s) => s.startedAt && s.devices.some((d) => d.type === 'raspberry'));
+}
+
+/**
  * Bilan d'une session terminée, retrouvée par son début. Les captures et les
  * exercices viennent du serveur : s'il est injoignable, le bilan s'affiche
  * sans eux.

@@ -9,14 +9,34 @@ import { useChargement } from '@/hooks/useChargement';
 import { couleurs, polices } from '@/styles/theme';
 import { formaterDuree, formaterHeure } from '@/utils/duree';
 
-import { chargerSessions } from '../services/bilan.service';
+import { chargerSessions, chargerSessionsPi } from '../services/bilan.service';
+import type { SessionSummary } from '../types/sessions.types';
 import { CarteDemarrer } from './CarteDemarrer';
 
 type Probleme = { libelle: string; part: number } | null;
 
+/**
+ * Sessions de ce téléphone et sessions sur un Raspberry Pi, mêlées de la plus
+ * récente à la plus ancienne. Sans réseau, seules celles du téléphone restent.
+ */
+async function chargerListe() {
+  const [telephone, pi] = await Promise.all([
+    chargerSessions(),
+    chargerSessionsPi().catch(() => []),
+  ]);
+  return [
+    ...telephone.map((t) => ({ genre: 'telephone' as const, debut: t.session.debut, ...t })),
+    ...pi.map((session) => ({
+      genre: 'pi' as const,
+      debut: Date.parse(session.startedAt ?? ''),
+      session,
+    })),
+  ].sort((a, b) => b.debut - a.debut);
+}
+
 /** Mes sessions : chaque session terminée, avec son bilan (comme « Mes sessions » du site). */
 export function EcranSessions() {
-  const [etat] = useChargement(chargerSessions);
+  const [etat] = useChargement(chargerListe);
 
   return (
     <Ecran>
@@ -39,9 +59,17 @@ export function EcranSessions() {
           <CarteDemarrer />
         </>
       ) : (
-        etat.donnees.map(({ session, probleme }) => (
-          <CarteSession key={session.debut} session={session} probleme={probleme} />
-        ))
+        etat.donnees.map((element) =>
+          element.genre === 'pi' ? (
+            <CarteSessionPi key={element.session.id} session={element.session} />
+          ) : (
+            <CarteSession
+              key={element.session.debut}
+              session={element.session}
+              probleme={element.probleme}
+            />
+          ),
+        )
       )}
     </Ecran>
   );
@@ -72,6 +100,47 @@ function CarteSession({ session, probleme }: { session: SessionEnregistree; prob
         </View>
         <View style={styles.score}>
           <Text style={styles.pourcentage}>{bonne === null ? '—' : `${bonne} %`}</Text>
+          <Text style={styles.scoreLibelle}>bonne posture</Text>
+        </View>
+        <IconeChevron couleur={couleurs.ongletInactif} />
+      </Carte>
+    </Pressable>
+  );
+}
+
+/** Session sur un Raspberry Pi : son bilan s'ouvre dans l'écran de la session Pi. */
+function CarteSessionPi({ session }: { session: SessionSummary }) {
+  const pi = session.devices.find((d) => d.type === 'raspberry');
+  const debut = Date.parse(session.startedAt ?? '');
+  const jour = libellePeriode('jour', new Date(debut));
+  const alertes = `${session.alertCount} alerte${session.alertCount > 1 ? 's' : ''}`;
+  return (
+    <Pressable
+      onPress={() =>
+        pi &&
+        router.push({
+          pathname: '/session-pi',
+          params: { piId: pi.id, nom: pi.name, sessionId: session.id },
+        })
+      }
+      style={({ pressed }) => pressed && styles.appuye}
+      accessibilityRole="button"
+      accessibilityLabel={`Session sur ${pi?.name ?? 'un Raspberry Pi'} du ${jour} à ${formaterHeure(debut)}`}
+    >
+      <Carte style={styles.carte}>
+        <View style={styles.texte}>
+          <Text style={styles.jour}>{jour}</Text>
+          <Text style={styles.petit}>
+            {formaterHeure(debut)}
+            {session.endedAt ? ` – ${formaterHeure(Date.parse(session.endedAt))}` : ''} ·{' '}
+            {formaterDuree(session.durationSeconds ?? 0)}
+          </Text>
+          <Pastille texte={`${pi?.name ?? 'Raspberry Pi'} · ${alertes}`} />
+        </View>
+        <View style={styles.score}>
+          <Text style={styles.pourcentage}>
+            {session.score === null ? '—' : `${session.score} %`}
+          </Text>
           <Text style={styles.scoreLibelle}>bonne posture</Text>
         </View>
         <IconeChevron couleur={couleurs.ongletInactif} />

@@ -1,6 +1,5 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import type { Niveau } from '@/features/analysis';
 import { couleurs, couleursNiveau, polices, rayons } from '@/styles/theme';
 
 /** « ● Cou 42° » : le point a la couleur du niveau, le texte reste lisible sans la couleur. */
@@ -11,7 +10,8 @@ export function PastilleAngle({
 }: {
   libelle: string;
   angle: number | null;
-  niveau: Niveau;
+  /** Niveau du téléphone (vert, rouge, gris), ou orange pour un Raspberry Pi. */
+  niveau: keyof typeof couleursNiveau;
 }) {
   return (
     <View style={styles.pastille}>

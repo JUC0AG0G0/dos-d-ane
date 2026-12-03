@@ -34,6 +34,8 @@ export const couleursNiveau = {
   vert: couleurs.vert,
   rouge: '#E74C3C',
   gris: couleurs.ongletInactif,
+  /** « À surveiller » : seulement pour le Raspberry Pi, le téléphone n'a que deux niveaux. */
+  orange: '#F39C12',
 } as const;
 
 /** Noms des graisses d'Inter, chargées dans src/app/_layout.tsx. */
