@@ -126,7 +126,9 @@ Routes de l'API utilisées par l'app :
 | `POST /analysis-sessions`, `…/start`, `…/pause`, `…/resume`, `…/stop`, `DELETE …/:id` | session d'analyse sur le serveur, en même temps que la session locale |
 | `POST /analysis-sessions/:id/captures` | les 3 points du corps, toutes les 30 s |
 | `GET /analysis-sessions/:id`, `…/:id/captures`, `GET /captures/:id` | captures envoyées et leur aperçu (squelette), dans le bilan |
-| `GET /devices` | session restée ouverte (app tuée en pleine session), arrêtée avant d'en créer une |
+| `GET /devices` | session restée ouverte (app tuée en pleine session), arrêtée avant d'en créer une ; Raspberry Pi du compte et leur état |
+| `POST /analysis-sessions` avec `deviceIds`, `GET …/:id/live`, `…/:id/events`, `…/:id/summaries` | session sur un Raspberry Pi : lancement, direct (SSE), alertes, résumés |
+| `GET /analysis-sessions?status=ended` | sessions terminées sur un Raspberry Pi, dans « Mes sessions » |
 | `GET /advice/exercises`, `/advice/exercises/:id`, `/advice/media/:id` | exercices gérés par l'admin sur le site, et leurs médias |
 
 ## Envoi au serveur
@@ -165,10 +167,37 @@ toutes les 30 s au plus** ([`useSessionServeur.ts`](src/features/sessions/hooks/
 La session apparaît sur le site (« Mes sessions ») avec ses captures. Le site ne trace que les
 traits de son squelette standard : l'oreille n'y est pas reliée à l'épaule.
 
+## Session sur un Raspberry Pi
+
+Si le compte a un Raspberry Pi (ajouté sur le site par le code de son étiquette), la carte
+**« Démarrer une session »** propose aussi de l'utiliser à la place de la caméra du téléphone. Le
+Pi analyse avec sa webcam ; le téléphone ne fait que lancer la session et l'afficher, sans aucune
+image ni point du corps (contrat Pi ↔ serveur :
+[`edge/docs/liaison-serveur.md`](../edge/docs/liaison-serveur.md), étape C3 de
+[`plan-liaison.md`](../edge/docs/plan-liaison.md)).
+
+- **Choix** : chaque Pi avec son état, comme sur le site (en ligne, hors ligne, en attente, en
+  session), relu toutes les 15 s ; un Pi à la clé révoquée est caché, un Pi inutilisable grisé
+  ([`raspberry.ts`](src/features/sessions/raspberry.ts)).
+- **Commandes** ([`useSessionPi.ts`](src/features/sessions/hooks/useSessionPi.ts)) : session créée
+  avec le Pi puis lancée (supprimée si le lancement échoue), pause, reprise, fin. Quitter l'écran
+  ne l'arrête pas : le Pi continue, et la carte propose **Rejoindre**.
+- **Direct** ([`useDirect.ts`](src/features/sessions/hooks/useDirect.ts)) : flux SSE `…/live`, lu
+  avec le `fetch` d'Expo (`expo/fetch`), le seul qui lit une réponse au fil de l'eau ;
+  reconnexion seule (1 s, doublé jusqu'à 30 s), alertes relues à chaque reconnexion (le flux ne
+  rejoue pas celles passées pendant une coupure). La mascotte prend la posture des deux angles du
+  Pi ; la partie en cause est colorée selon le Pi (3 niveaux, avec l'orange « à surveiller »).
+- **Bilan** ([`bilan.ts`](src/features/sessions/bilan.ts), même calcul que le site) : score
+  pondéré par le temps suivi, répartition du temps, score toutes les 5 min, alertes ; relu toutes
+  les 30 s, puis toutes les 3 s pendant les 30 s qui suivent l'arrêt (dernier résumé du Pi).
+- Les sessions Pi terminées sont dans **Mes sessions**. L'onglet Résultats ne les compte pas : les
+  résumés du Pi n'ont ni angles moyens ni répartition tête / buste.
+
 ## Modèle d'IA
 
 Le modèle se choisit dans la carte **« Démarrer une session »** (accueil), avant de lancer la
-session ; le choix est retenu sur le téléphone. Il est passé à la page dans son adresse
+session (seulement avec la caméra du téléphone : un Raspberry Pi a son propre modèle) ; le choix
+est retenu sur le téléphone. Il est passé à la page dans son adresse
 (`pose.html?modele=thunder`) : la page ne télécharge que ce modèle-là. Liste dans
 [`modeles.ts`](src/features/analysis/modeles.ts).
 
@@ -357,12 +386,15 @@ src/app/                         routes Expo Router : quelques lignes chacune
   _layout.tsx                    racine : police Inter, écrans réservés aux connectés
   (onglets)/_layout.tsx          barre d'onglets : Accueil, Sessions, Résultats, Conseils
   bilan/[debut].tsx              bilan d'une session (identifiée par son début)
+  session-pi.tsx                 session sur un Raspberry Pi (lancée, rejointe ou terminée)
 src/features/
   home/                          accueil : démarrer, temps en bonne posture du jour, conseil du jour
   sessions/                      session d'analyse : caméra (WebView), état du téléphone, message de
                                  posture, notification, enregistrement local, envoi au serveur,
-                                 bilan et liste des sessions
+                                 bilan et liste des sessions ; session sur un Raspberry Pi
     mesure.ts                    message de posture, capture pour le serveur, suivi de l'alerte
+    raspberry.ts                 Pi proposés et leur état, durée active, couleurs de la mascotte
+    bilan.ts                     bilan d'une session Pi (score, répartition), fusion des alertes
   analysis/                      page d'analyse exécutée dans la WebView (-> public/pose.js)
     pose.ts                      caméra, modèle d'IA, dessin du canvas, envoi des mesures à l'app
     modeles.ts                   modèles d'IA proposés et lecture du choix (partagé page ↔ app)
@@ -376,7 +408,8 @@ src/features/
 src/components/                  composants partagés (cartes, formulaire, icônes, anneau de %)
   layouts/                       cadres d'écran (Ecran, CadreAuth)
 src/hooks/                       hooks partagés (chargement des données d'un écran)
-src/services/http.ts             appels à l'API (jeton, erreurs, 401 -> déconnexion), médias avec jeton
+src/services/http.ts             appels à l'API (jeton, erreurs, 401 -> déconnexion), médias avec jeton,
+                                 flux en direct (SSE, découpé par sse.ts)
 src/store/auth.store.tsx         session de l'utilisateur (jeton dans expo-secure-store)
 src/types/user.ts                utilisateur renvoyé par l'API
 src/styles/theme.ts              couleurs, polices, rayons et marges de la maquette
