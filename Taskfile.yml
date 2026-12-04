@@ -4,7 +4,15 @@
 #   task dev              # stack Docker de dev
 #   task edge:test        # tests de l'algorithme de posture (edge/, Python)
 #   task mobile:start     # app mobile Expo (mobile/)
+#   task desktop:dev      # application desktop Electron (desktop/)
 version: "3"
+
+includes:
+  # Desktop (Electron, optionnel pour le développement web) : desktop:install,
+  # desktop:dev, desktop:build, desktop:test, desktop:check, desktop:smoke…
+  desktop:
+    taskfile: taskfiles/desktop.yml
+    dir: desktop
 
 vars:
   COMPOSE: docker compose --env-file .env.dev -f compose.yaml -f compose.dev.yaml
