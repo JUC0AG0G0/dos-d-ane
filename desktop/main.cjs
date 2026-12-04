@@ -14,6 +14,12 @@ const {
 } = require("./electron/protocol.cjs");
 const { registerWindowHandlers } = require("./electron/ipc.cjs");
 const { registerSmokeTest } = require("./electron/smoke.cjs");
+const { createAuth, registerAuthHandlers } = require("./electron/auth.cjs");
+const {
+  createAnalysis,
+  registerAnalysisHandlers,
+} = require("./electron/analysis.cjs");
+const { createWebWindow } = require("./electron/web-window.cjs");
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -27,6 +33,8 @@ if (process.argv.includes("--smoke-models")) {
 }
 
 let quitting = false;
+let quitReady = false;
+let analysis;
 let tray;
 const windowController = createWindowController({
   appRoot: __dirname,
@@ -37,6 +45,19 @@ app.whenReady().then(() => {
   registerBundleProtocol(__dirname);
   registerCameraPermissions(windowController);
   registerWindowHandlers(windowController);
+  const auth = createAuth();
+  registerAuthHandlers(auth, windowController);
+  analysis = createAnalysis(auth);
+  registerAnalysisHandlers(analysis, windowController);
+  // Se déconnecter arrête d'abord la session en cours, tant que le jeton vaut.
+  auth.onBeforeLogout(() => analysis.closeOpen());
+  const webWindow = createWebWindow({
+    appRoot: __dirname,
+    auth,
+    widget: windowController,
+    isQuitting: () => quitting,
+  });
+  auth.restore();
   const win = windowController.create();
 
   tray = new Tray(path.join(__dirname, "assets", "icon.ico"));
@@ -44,6 +65,8 @@ app.whenReady().then(() => {
   tray.setContextMenu(
     Menu.buildFromTemplate([
       { label: "Ouvrir Dos d’âne", click: windowController.show },
+      { label: "Ouvrir le site en grand", click: webWindow.open },
+      { label: "Se déconnecter", click: () => auth.logout() },
       { type: "separator" },
       { label: "Quitter et arrêter la caméra", click: () => app.quit() },
     ]),
@@ -63,8 +86,14 @@ app.whenReady().then(() => {
     if (BrowserWindow.getAllWindows().length === 0) windowController.create();
   });
 });
-app.on("before-quit", () => {
+app.on("before-quit", (event) => {
   quitting = true;
+  // Une session en cours est terminée sur le serveur avant de quitter (sinon
+  // elle resterait « en cours » et bloquerait les suivantes).
+  if (quitReady || !analysis?.hasOpen()) return;
+  event.preventDefault();
+  quitReady = true;
+  analysis.closeOpen().finally(() => app.quit());
 });
 app.on("window-all-closed", () => {
   if (quitting) app.quit();

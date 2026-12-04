@@ -35,9 +35,9 @@ export default function SessionPreview({session, expanded, showCamera, windowVis
         </div>
         <PostureMascot
           sample={mascotSample}
-          assessment={assessment}
           active={running && !paused}
           visible={windowVisible}
+          expanded={expanded}
         />
       </div>
       <div className="status">

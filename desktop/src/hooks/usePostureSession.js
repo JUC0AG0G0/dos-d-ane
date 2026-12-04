@@ -3,6 +3,7 @@ import {releaseModels} from '../inference-client.js';
 import {errorMessage} from './tracking-messages.js';
 import {useModelComparison} from './useModelComparison.js';
 import {usePostureTracking} from './usePostureTracking.js';
+import {useSessionSync} from './useSessionSync.js';
 
 export function usePostureSession(visibleRef) {
   const [running, setRunning] = useState(false);
@@ -18,6 +19,11 @@ export function usePostureSession(visibleRef) {
   const mascotSample = useRef(null);
   const startedAt = useRef(0);
   const elapsedBase = useRef(0);
+  const sync = useSessionSync();
+  const observer = useRef(null);
+  observer.current = sync.observe;
+  const endSync = useRef(sync.end);
+  endSync.current = sync.end;
 
   const clearDrawing = useCallback(() => {
     const drawing = canvas.current;
@@ -29,7 +35,7 @@ export function usePostureSession(visibleRef) {
   const {assessment, visiblePoints, lastObservation, clearAssessment, resetNotices} =
     usePostureTracking({
       running, paused, selected, video, canvas, generation, compareLock,
-      visibleRef, mascotSample, clearDrawing, setMessage,
+      visibleRef, mascotSample, clearDrawing, setMessage, observer,
     });
 
   const stopTracks = useCallback(() => {
@@ -44,6 +50,7 @@ export function usePostureSession(visibleRef) {
   }, [clearDrawing]);
 
   const resetSession = useCallback((nextMessage = '') => {
+    endSync.current();
     stopTracks();
     releaseModels();
     setRunning(false);
@@ -111,6 +118,7 @@ export function usePostureSession(visibleRef) {
       setRunning(true);
       setPaused(false);
       clearComparison();
+      sync.begin();
     }
   };
 
@@ -121,9 +129,11 @@ export function usePostureSession(visibleRef) {
       if (await startCamera()) {
         startedAt.current = performance.now();
         setPaused(false);
+        sync.resume();
       }
       return;
     }
+    sync.pause();
     elapsedBase.current += Math.floor((performance.now() - startedAt.current) / 1000);
     stopTracks();
     setPaused(true);
@@ -138,6 +148,7 @@ export function usePostureSession(visibleRef) {
   };
 
   useEffect(() => () => {
+    endSync.current();
     stopTracks();
     releaseModels();
   }, [stopTracks]);
@@ -154,5 +165,6 @@ export function usePostureSession(visibleRef) {
     running, paused, selected, busy, message, elapsed,
     video, canvas, stream, mascotSample, assessment, visiblePoints,
     lastObservation, comparison, comparing, compare, start, stop, togglePause, selectModel,
+    sync,
   };
 }

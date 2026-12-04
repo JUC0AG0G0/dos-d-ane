@@ -10,6 +10,8 @@ export function useDesktopWindow() {
       visibleRef.current = value;
       setWindowVisible(value);
     };
+    // Repart de la vue compacte, par exemple après l'écran de connexion.
+    window.desktop?.resize(false);
     const unsubscribe = window.desktop?.onVisibility(update);
     window.desktop?.isVisible().then(update);
     return () => unsubscribe?.();

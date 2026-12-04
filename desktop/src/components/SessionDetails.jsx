@@ -1,13 +1,15 @@
 import {MODEL_COUNTS, MODEL_NAMES} from '../inference-client.js';
 import {regionLabel} from '../posture-labels.js';
+import {syncLabel} from '../sync-labels.js';
 import {coverageLabels, regionNames} from './assessment-copy.js';
 import ModelComparison from './ModelComparison.jsx';
 
 export default function SessionDetails({session, showCamera, onShowCameraChange}) {
   const {
     running, paused, elapsed, assessment, visiblePoints, selected, comparing,
-    comparison, message, compare, stop, selectModel,
+    comparison, message, compare, stop, selectModel, sync,
   } = session;
+  const saved = syncLabel(sync.recording, sync.sync, sync.recordingError);
 
   return (
     <div className="details">
@@ -17,6 +19,13 @@ export default function SessionDetails({session, showCamera, onShowCameraChange}
           {String(Math.floor(elapsed / 60)).padStart(2, '0')}:{String(elapsed % 60).padStart(2, '0')}
         </time>
       </div>
+      {running && (
+        <div className="session-line session-score">
+          <span>Score (5 min)</span>
+          <strong>{sync.score === null ? '—' : `${sync.score} / 100`}</strong>
+        </div>
+      )}
+      {saved && <p className={`sync-state ${saved.tone}`} role="status">{saved.text}</p>}
       <div className="region-list">
         {Object.entries(regionNames).map(([key, name]) => (
           <div
@@ -45,6 +54,13 @@ export default function SessionDetails({session, showCamera, onShowCameraChange}
             checked={showCamera}
             onChange={event => onShowCameraChange(event.target.checked)}
           /> Aperçu caméra
+        </label>
+        <label title="Coordonnées des articulations, sans image, toutes les 10 s">
+          <input
+            type="checkbox"
+            checked={sync.sendPoints}
+            onChange={event => sync.setSendPoints(event.target.checked)}
+          /> Envoyer les points
         </label>
         <span>{visiblePoints} / {MODEL_COUNTS[selected]} points du corps</span>
       </div>

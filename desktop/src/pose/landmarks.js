@@ -17,7 +17,7 @@ export const asFrame = (input) =>
   Array.isArray(input) ? { landmarks: input } : (input ?? {});
 
 // Map COCO-17 (MoveNet / YOLO Pose) onto MediaPipe's 33-point indices.
-const cocoToMediaPipe = [
+export const cocoToMediaPipe = [
   0, 2, 5, 7, 8, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28
 ];
 export function normalizeCoco(keypoints, width, height) {

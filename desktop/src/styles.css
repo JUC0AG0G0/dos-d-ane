@@ -459,3 +459,78 @@ input:focus-visible {
     scroll-behavior: auto !important;
   }
 }
+.account-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 10px;
+}
+.account-bar strong {
+  color: #18372a;
+  font-weight: 650;
+}
+.account-bar button {
+  background: #fff;
+  border: 1px solid #b9dcbe;
+  border-radius: 16px;
+  color: #218146;
+  padding: 4px 9px;
+  font-size: 10px;
+  font-weight: 600;
+}
+.login-shell {
+  display: flex;
+  flex-direction: column;
+}
+.login {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 18px 16px;
+  overflow: auto;
+}
+.login h1 {
+  margin: 0;
+  font-size: 15px;
+}
+.login-intro,
+.login-note {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.4;
+}
+.login-note {
+  margin: 4px 0 0;
+  text-align: center;
+}
+.login label {
+  font-size: 11px;
+  font-weight: 650;
+  margin-top: 4px;
+}
+.login input {
+  height: 34px;
+  border: 1px solid #bddcc6;
+  border-radius: 8px;
+  background: #fff;
+  color: #18372a;
+  padding: 0 10px;
+  font: inherit;
+  font-size: 12px;
+}
+.login input[aria-invalid="true"] {
+  border-color: #d9a27c;
+}
+.login .primary {
+  margin-top: 10px;
+  padding: 9px 10px;
+  font-size: 11px;
+}
+.login .message {
+  margin: 0;
+}

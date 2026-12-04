@@ -1,4 +1,6 @@
-# Peut aussi être utilisé directement depuis desktop/ : task --list.
+# Commandes du desktop (Electron), incluses par le Taskfile racine sous le
+# préfixe desktop: et exécutées dans desktop/. Exemple : task desktop:dev,
+# depuis n'importe quel dossier du dépôt.
 version: "3"
 
 vars:
@@ -6,10 +8,6 @@ vars:
   BENCHMARK_PYTHON: '{{if eq OS "windows"}}.venv-benchmark/Scripts/python.exe{{else}}.venv-benchmark/bin/python{{end}}'
 
 tasks:
-  default:
-    silent: true
-    cmd: task --list
-
   install:
     desc: Installe les dépendances JavaScript du desktop
     cmd: npm ci --no-audit --no-fund
@@ -74,7 +72,7 @@ tasks:
       - npx --no-install vite --config vite.benchmark.config.js
 
   benchmark:run:
-    desc: Lance les mesures du pilote (benchmark:serve doit être actif)
+    desc: Lance les mesures du pilote (desktop:benchmark:serve doit être actif)
     deps: [install]
     cmd: npx --no-install electron scripts/run-posture-benchmark.cjs
 
@@ -112,7 +110,7 @@ tasks:
     cmd: '{{.BENCHMARK_PYTHON}} scripts/monitor-full-posture.py'
 
   benchmark:full:timing:
-    desc: Mesure les temps séquentiels (benchmark:full:serve doit être actif)
+    desc: Mesure les temps séquentiels (desktop:benchmark:full:serve doit être actif)
     deps: [install]
     cmds:
       - '{{.BENCHMARK_PYTHON}} scripts/prepare-full-timing.py'

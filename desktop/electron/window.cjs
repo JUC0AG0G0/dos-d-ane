@@ -4,22 +4,23 @@ const path = require("node:path");
 const SIZE = {
   compact: { width: 430, height: 138 },
   expanded: { width: 430, height: 704 },
+  login: { width: 430, height: 430 },
 };
 
 function createWindowController({ appRoot, isQuitting }) {
   let win;
-  let expanded = false;
+  let mode = "compact";
 
   function place(value) {
     if (!win || win.isDestroyed()) return;
-    expanded = value;
+    mode = SIZE[value] ? value : value === true ? "expanded" : "compact";
     const bounds = win.getBounds();
     const display = screen.getDisplayNearestPoint({
       x: bounds.x + bounds.width / 2,
       y: bounds.y + bounds.height / 2,
     });
     const { x, y, width, height } = display.workArea;
-    const desired = expanded ? SIZE.expanded : SIZE.compact;
+    const desired = SIZE[mode];
     const actualWidth = Math.min(desired.width, width - 24);
     const actualHeight = Math.min(desired.height, height - 24);
     win.setBounds({
@@ -89,7 +90,7 @@ function createWindowController({ appRoot, isQuitting }) {
     create,
     show,
     place,
-    reposition: () => place(expanded),
+    reposition: () => place(mode),
     current: () => win,
     trusted: (event) =>
       win && !win.isDestroyed() && event.sender === win.webContents,

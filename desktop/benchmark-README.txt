@@ -2,17 +2,17 @@ BENCHMARK DES TROIS DETECTEURS - DOS D'ANE
 
 Résultats : desktop/output/posture-benchmark/ (depuis la racine du dépôt)
 
-Réexécution (depuis desktop/, Python 3.10+ et Task disponibles) :
-  task test:benchmark
-  task benchmark:download
-  task benchmark:serve
-Dans un second terminal, depuis desktop/ :
-  task benchmark:run
+Réexécution (depuis n'importe quel dossier du dépôt, Python 3.10+ et Task) :
+  task desktop:test:benchmark
+  task desktop:benchmark:download
+  task desktop:benchmark:serve
+Dans un second terminal :
+  task desktop:benchmark:run
 Après la fin des mesures :
-  task benchmark:summarize
+  task desktop:benchmark:summarize
 
-Les tâches sont dans desktop/Taskfile.yml. PYTHON=python3 permet de choisir
-un autre interpréteur, par exemple task benchmark:download PYTHON=python3.
+Les tâches sont dans taskfiles/desktop.yml. PYTHON=python3 permet de choisir
+un autre interpréteur, par exemple task desktop:benchmark:download PYTHON=python3.
 Le serveur prépare les ressources des trois détecteurs avant son lancement.
 Les sources de l'archive servent à la traçabilité de l'expérience. Pour relancer
 les commandes, utiliser desktop/ dans une copie complète du dépôt et placer les

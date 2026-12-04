@@ -37,3 +37,35 @@ test('live motion does not wait for posture-category hysteresis',()=>{
   assert.equal(result.tracked,true);
   assert.equal(result.pitch,12);
 });
+test('a measured torso tilts the donkey, mirrored like the preview, with shoulders relative to it',()=>{
+  const frame={state:'warning',view:'front',metrics:{torsoTilt:12,shoulderTilt:-8},regions:{torso:'warning'}};
+  const pose=mascotPose(frame);
+  assert.equal(pose.torsoRoll,-12);
+  assert.equal(pose.shoulders,4,'the torso already carries -12°, the shoulders add the rest');
+  assert.equal(mascotPose({state:'good',metrics:{torsoTilt:12}}).shoulders,0,'unmeasured shoulders stay level');
+});
+test('in a profile camera view the torso leans forward toward the face',()=>{
+  const landmarks=[];
+  landmarks[0]={x:.6,y:.3,visibility:1};
+  landmarks[7]={x:.5,y:.3,visibility:1};
+  const frame={state:'bad',view:'profile',landmarks,metrics:{torsoTilt:20},regions:{torso:'bad'}};
+  assert.equal(mascotPose(frame).torsoLean,20);
+  assert.equal(mascotPose(frame).torsoRoll,0,'profile tilt is not a sideways lean');
+  landmarks[0]={x:.4,y:.3,visibility:1};
+  assert.equal(mascotPose(frame).torsoLean,-20,'same image tilt, facing the other way, is a lean back');
+});
+test('without visible hips the upper back follows the forward head',()=>{
+  const pose=mascotPose({state:'bad',metrics:{neckForward:.45,neckSource:'world'},regions:{neck:'bad'}});
+  assert.equal(pose.torsoLean,20);
+  assert.equal(mascotPose({state:'good',metrics:{}}).torsoLean,0);
+});
+test('faulty regions are painted orange or red, never while tracking is lost',()=>{
+  const frame={state:'bad',metrics:{},regions:{head:'bad',neck:'warning',shoulders:'good',torso:'unknown'}};
+  const pose=mascotPose(frame);
+  assert.deepEqual(
+    [pose.headState,pose.neckState,pose.shouldersState,pose.torsoState],
+    [100,50,0,0],
+  );
+  assert.equal(mascotPose(frame,false).headState,0);
+  assert.equal(mascotPose({...frame,state:'unknown'}).headState,0);
+});

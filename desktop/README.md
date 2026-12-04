@@ -1,38 +1,54 @@
 # Dos d’âne — application PC React + Electron
 
-Cette version ouvre une petite fenêtre dans le coin inférieur droit de Windows. **Démarrer** active la webcam. La vue verticale montre l’aperçu caméra, le squelette coloré et l’état **Bonne / Moyenne / À corriger** pour la tête, la nuque et les épaules. Les degrés servent uniquement aux calculs internes. **Comparer les 3** analyse la même image figée avec MediaPipe, MoveNet et YOLO Pose ; les résultats et le temps réel d’analyse apparaissent séparément, en excluant le chargement initial du modèle. Une notification Windows est envoyée si une posture jugée mauvaise dure au moins 30 secondes, puis au plus une fois par minute.
+Cette version ouvre une petite fenêtre dans le coin inférieur droit de Windows. **Démarrer** active la webcam. La vue verticale montre l’aperçu caméra, le squelette coloré et l’état **Bonne / Moyenne / À corriger** pour la tête, la nuque et les épaules. Les degrés servent uniquement aux calculs internes. **Comparer les 3** analyse la même image figée avec MediaPipe, MoveNet et YOLO Pose ; les résultats et le temps réel d’analyse apparaissent séparément, en excluant le chargement initial du modèle. Les rappels Windows suivent les règles du Raspberry Pi : une alerte après une minute de mauvaise posture (tête en avant, dos penché, allongé dans la chaise, épaules), pas deux fois la même avant dix minutes, et « Levez-vous » après 50 minutes assis.
 
 ## Lancer et installer
 
 Depuis la racine du dépôt, avec Node.js 22.12 ou plus récent et [Task](https://taskfile.dev/) :
 
 ```powershell
-task install:desktop
-task dev:desktop
+task desktop:install
+task desktop:dev
 ```
 
 Pour créer l’installateur Windows :
 
 ```powershell
-task dist:desktop
+task desktop:dist
 ```
 
 Le fichier à ouvrir se trouve dans `desktop/release/` et s’appelle `Dos d'âne Setup 0.4.0.exe`. Le premier lancement de la compilation télécharge les modèles nécessaires et vérifie leurs empreintes SHA-256. Le modèle MoveNet est téléchargé par TensorFlow.js lors de sa première utilisation ; une connexion Internet est nécessaire à ce moment-là. Les vidéos de la webcam sont analysées dans l’application. Elle n’enregistre ni images ni vidéos et n’envoie pas le flux caméra à un serveur.
 
-Le desktop reste optionnel : `task setup` et `task check` conservent leur périmètre web. Les tâches desktop sont définies dans [Taskfile.yml](Taskfile.yml), avec des raccourcis à la racine. Depuis `desktop/`, les mêmes commandes sont disponibles sans suffixe, par exemple `task dev` ou `task build`. Sans Task, utilisez `npm ci`, puis les scripts npm correspondants.
+Le desktop reste optionnel : `task setup` et `task check` conservent leur périmètre web. Les tâches desktop sont définies dans [taskfiles/desktop.yml](../taskfiles/desktop.yml), inclus par le Taskfile racine sous le préfixe `desktop:`. Elles s’exécutent dans `desktop/` depuis n’importe quel dossier du dépôt. Sans Task, utilisez `npm ci`, puis les scripts npm correspondants.
 
-| Depuis la racine | Depuis `desktop/`, sans Task | Résultat |
+| Avec Task | Depuis `desktop/`, sans Task | Résultat |
 | --- | --- | --- |
-| `task install:desktop` | `npm ci` | Dépendances du desktop |
-| `task dev:desktop` | `npm run dev` | Interface et Electron en développement |
-| `task build:desktop` | `npm run build` | Interface compilée dans `desktop/dist/` |
-| `task test:desktop` | `npm test` | Tests JavaScript de l'application et des maquettes |
-| `task check:desktop` | `npm run check` | Tests JavaScript puis compilation |
-| `task smoke:desktop` | `npm run smoke` | Lancement Electron sans webcam |
-| `task smoke:desktop:models` | `npm run smoke:models` | Chargement des trois détecteurs |
-| `task dist:desktop` | `npm run dist:win` | Installateur Windows dans `desktop/release/` |
+| `task desktop:install` | `npm ci` | Dépendances du desktop |
+| `task desktop:dev` | `npm run dev` | Interface et Electron en développement |
+| `task desktop:build` | `npm run build` | Interface compilée dans `desktop/dist/` |
+| `task desktop:test` | `npm test` | Tests JavaScript de l'application et des maquettes |
+| `task desktop:check` | `npm run check` | Tests JavaScript puis compilation |
+| `task desktop:smoke` | `npm run smoke` | Lancement Electron sans webcam |
+| `task desktop:smoke:models` | `npm run smoke:models` | Chargement des trois détecteurs |
+| `task desktop:dist` | `npm run dist:win` | Installateur Windows dans `desktop/release/` |
 
-`task -d desktop test:benchmark` vérifie séparément les métriques du benchmark avec Python 3.10+. `task -d desktop dev:web` lance seulement l'interface dans un navigateur. Les sorties des smoke tests de développement sont enregistrées dans `desktop/output/smoke/`.
+`task desktop:test:benchmark` vérifie séparément les métriques du benchmark avec Python 3.10+. `task desktop:dev:web` lance seulement l'interface dans un navigateur. Les sorties des smoke tests de développement sont enregistrées dans `desktop/output/smoke/`.
+
+## Connexion
+
+Au lancement, l’application demande l’email et le mot de passe du compte Dos d’âne (le même que sur le web ; la création de compte se fait depuis le web). Le suivi de posture n’est accessible qu’une fois connecté. La vue dépliée affiche le compte et un bouton **Se déconnecter**, aussi proposé dans le menu de l’icône près de l’horloge.
+
+## Site complet dans l’application
+
+Le bouton **Ouvrir en grand** de l’en-tête (ou « Ouvrir le site en grand » dans le menu de l’icône) ouvre le site web Dos d’âne dans une grande fenêtre de l’application, déjà connecté avec le compte du desktop : mêmes pages et même design que dans le navigateur. Le petit widget se cache pendant ce temps et le suivi continue. F11 passe en plein écran. L’adresse du site est celle de l’API sans `/api` ; en développement, le site tourne à part : `DOSDANE_WEB_URL=http://localhost:5180` par exemple.
+
+## Enregistrement sur le compte
+
+Chaque session est enregistrée sur le serveur avec les routes déjà utilisées par le Raspberry Pi (`/analysis-sessions`) : début, pauses et fin, alertes de posture, un résumé toutes les 5 minutes (score et temps en vert, orange, rouge) et, si la case **Envoyer les points** est cochée, les 17 points du squelette toutes les 10 secondes, sans image. Hors ligne, les envois attendent dans une file sur le disque et partent au retour du serveur. Si le serveur est injoignable au démarrage, la session reste locale.
+
+Les appels à l’API partent du processus principal Electron (`electron/auth.cjs`) : le serveur n’a pas besoin d’autoriser l’origine de la fenêtre et le jeton n’est jamais exposé à l’interface. La connexion est enregistrée comme un appareil `desktop` ; son `deviceId` est réutilisé aux connexions suivantes. Le jeton est chiffré avec `safeStorage` dans `session.json`, dans le dossier de données de l’application. Au démarrage, la session est vérifiée avec `/api/auth/me` ; si le serveur est injoignable, l’application reste utilisable avec le dernier compte connu (« hors ligne »).
+
+L’adresse de l’API vaut `http://localhost:3000/api` par défaut et se change avec la variable d’environnement `DOSDANE_API_URL`. Les smoke tests ne demandent pas de connexion.
 
 ## Organisation
 
@@ -73,7 +89,7 @@ Le modèle [YOLOv8n Pose ONNX](https://huggingface.co/Xenova/yolov8-pose-onnx) p
 Pour vérifier la construction et le chargement de l’interface sans webcam réelle :
 
 ```powershell
-task check:desktop
-task smoke:desktop
-task smoke:desktop:models
+task desktop:check
+task desktop:smoke
+task desktop:smoke:models
 ```

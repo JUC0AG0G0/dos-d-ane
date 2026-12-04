@@ -2,9 +2,9 @@ const { ipcMain, Notification } = require("electron");
 
 function registerWindowHandlers(windowController) {
   const { trusted, current, place, show } = windowController;
-  ipcMain.handle("window:resize", (event, expanded) => {
+  ipcMain.handle("window:resize", (event, size) => {
     if (!trusted(event)) return false;
-    place(expanded === true);
+    place(size === "login" ? "login" : size === true);
     return true;
   });
   ipcMain.handle("window:close", (event) => {

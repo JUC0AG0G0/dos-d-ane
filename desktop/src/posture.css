@@ -44,3 +44,30 @@
 .comparison-item span.unknown {
   color: #819789;
 }
+.session-score {
+  padding-top: 0;
+}
+.session-score strong {
+  font-variant-numeric: tabular-nums;
+  color: #18372a;
+  font-weight: 650;
+}
+.sync-state {
+  margin: 0 0 8px;
+  font-size: 9px;
+  color: var(--muted);
+}
+.sync-state.saved {
+  color: #56836a;
+}
+.sync-state.local {
+  color: #99711e;
+}
+.privacy-row {
+  gap: 8px;
+}
+.account-week {
+  display: block;
+  margin-top: 2px;
+  font-size: 9px;
+}

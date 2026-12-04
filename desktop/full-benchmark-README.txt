@@ -8,21 +8,21 @@ Révision figée : 4a2d8a14a3b3fac0835d503db86e83abcfd703ea.
 136 shards Parquet, 69 314 831 304 octets annoncés.
 Licence MIT annoncée par la fiche du dataset. Toutes les images sont synthétiques.
 
-COMMANDES DEPUIS DESKTOP/ (PYTHON 3.10+ ET TASK)
-1. task benchmark:full:install
-2. task benchmark:full:download
+COMMANDES DEPUIS LE DÉPÔT (PYTHON 3.10+ ET TASK)
+1. task desktop:benchmark:full:install
+2. task desktop:benchmark:full:download
 3. Dans un autre terminal :
-   task benchmark:full:serve
+   task desktop:benchmark:full:serve
 4. Dans trois terminaux, un détecteur par processus :
-   task benchmark:full:run -- --model=mediapipe
-   task benchmark:full:run -- --model=movenet
-   task benchmark:full:run -- --model=yolo
+   task desktop:benchmark:full:run -- --model=mediapipe
+   task desktop:benchmark:full:run -- --model=movenet
+   task desktop:benchmark:full:run -- --model=yolo
 5. Dans un autre terminal :
-   task benchmark:full:monitor
+   task desktop:benchmark:full:monitor
 6. Après la fin des trois détecteurs et du téléchargement :
-   task benchmark:full:timing
+   task desktop:benchmark:full:timing
 7. Une fois toutes les mesures terminées :
-   task benchmark:full:summarize
+   task desktop:benchmark:full:summarize
 
 Les dépendances Python restent dans desktop/.venv-benchmark/ ; le serveur
 prépare les ressources des trois détecteurs avant son lancement.

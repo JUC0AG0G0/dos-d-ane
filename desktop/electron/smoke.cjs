@@ -23,7 +23,7 @@ function registerSmokeTest({ win, tray, showWindow, appRoot }) {
         (await win.webContents.capturePage()).toPNG(),
       );
       await win.webContents.executeJavaScript(
-        "document.querySelector('.window-button').click()",
+        "document.querySelector('.expand-button').click()",
       );
       await new Promise((resolve) => setTimeout(resolve, 250));
       result.expanded = await win.webContents.executeJavaScript(

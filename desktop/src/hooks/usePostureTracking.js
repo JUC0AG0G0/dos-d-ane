@@ -6,13 +6,11 @@ import {errorMessage, trackingAvailabilityMessage} from './tracking-messages.js'
 
 export function usePostureTracking({
   running, paused, selected, video, canvas, generation, compareLock,
-  visibleRef, mascotSample, clearDrawing, setMessage,
+  visibleRef, mascotSample, clearDrawing, setMessage, observer,
 }) {
   const [assessment, setAssessment] = useState(null);
   const [visiblePoints, setVisiblePoints] = useState(0);
-  const badSince = useRef(null);
   const lastObservation = useRef(0);
-  const nextNotice = useRef(0);
 
   const clearAssessment = useCallback(() => {
     mascotSample.current = null;
@@ -21,9 +19,7 @@ export function usePostureTracking({
   }, [mascotSample]);
 
   const resetNotices = useCallback(() => {
-    badSince.current = null;
     lastObservation.current = 0;
-    nextNotice.current = 0;
   }, []);
 
   useEffect(() => {
@@ -40,20 +36,10 @@ export function usePostureTracking({
     clearDrawing();
     setMessage(`Préparation de ${MODEL_NAMES[selected]}…`);
 
-    function updateNotice(next, now) {
-      if (lastObservation.current && now - lastObservation.current > 2000) {
-        badSince.current = null;
-      }
+    // Rappels, score et points du squelette : voir useSessionSync.
+    function updateNotice(next, source, now) {
       lastObservation.current = now;
-      if (next.state !== 'bad') {
-        badSince.current = null;
-        return;
-      }
-      badSince.current ??= now;
-      if (now - badSince.current >= 30000 && now >= nextNotice.current) {
-        window.desktop?.notify('Dos d’âne · posture à corriger', next.reason);
-        nextNotice.current = now + 60000;
-      }
+      observer?.current?.(next, source.videoWidth, source.videoHeight);
     }
 
     function updatePreview(frame, next, source, now) {
@@ -102,14 +88,13 @@ export function usePostureTracking({
           );
           updatePreview(frame, next, source, now);
           setMessage(trackingAvailabilityMessage(frame));
-          updateNotice(next, now);
+          updateNotice(next, source, now);
         }
       } catch (error) {
         if (cancelled || sessionGeneration !== generation.current || error?.name === 'AbortError') {
           return;
         }
         uiSignature = '';
-        badSince.current = null;
         lastObservation.current = 0;
         setMessage(`${MODEL_NAMES[selected]} : ${errorMessage(error)}`);
         clearAssessment();
@@ -138,12 +123,11 @@ export function usePostureTracking({
       clearTimeout(timer);
       clearInterval(freshness);
       releaseModels();
-      badSince.current = null;
       lastObservation.current = 0;
     };
   }, [
     running, paused, selected, video, canvas, generation, compareLock,
-    visibleRef, mascotSample, clearDrawing, clearAssessment, setMessage,
+    visibleRef, mascotSample, clearDrawing, clearAssessment, setMessage, observer,
   ]);
 
   return {assessment, visiblePoints, lastObservation, clearAssessment, resetNotices};
