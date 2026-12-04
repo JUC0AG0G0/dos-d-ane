@@ -16,7 +16,6 @@ export const couleurs = {
   vert: '#16A34A',
   vertFonce: '#15803D',
   vertTexte: '#166534',
-  vertMoyen: '#4ADE80',
   vertPale: '#BBF7D0',
   vertBordureBouton: '#86EFAC',
   vertFondIcone: '#DCFCE7',
@@ -28,14 +27,15 @@ export const couleurs = {
 } as const;
 
 /**
- * Couleur d'une mesure selon son niveau. Mêmes orange et rouge que les traits
- * dessinés sur la vidéo (features/analysis/posture.ts), pour que les deux concordent.
+ * Couleur d'une mesure selon son niveau. Même rouge que les traits dessinés sur
+ * la vidéo (features/analysis/posture.ts), pour que les deux concordent.
  */
 export const couleursNiveau = {
   vert: couleurs.vert,
-  orange: '#F39C12',
   rouge: '#E74C3C',
   gris: couleurs.ongletInactif,
+  /** « À surveiller » : seulement pour le Raspberry Pi, le téléphone n'a que deux niveaux. */
+  orange: '#F39C12',
 } as const;
 
 /** Noms des graisses d'Inter, chargées dans src/app/_layout.tsx. */

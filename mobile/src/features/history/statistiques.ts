@@ -11,7 +11,7 @@
  * Fichier sans dépendance React Native : testé par tests/statistiques.test.ts.
  */
 
-import type { Niveau, SensTronc } from '@/features/analysis';
+import type { Modele, Niveau, SensTronc } from '@/features/analysis';
 
 export type Periode = 'jour' | 'semaine' | 'mois';
 
@@ -24,11 +24,15 @@ export type Tranche = {
   couSecondes: number;
   troncSomme: number;
   troncSecondes: number;
-  /** Secondes passées en bonne posture, moyenne, à améliorer (pire des deux mesures). */
+  /** Secondes passées en bonne et en mauvaise posture (pire des deux mesures). */
   bonne: number;
-  moyenne: number;
   ameliorer: number;
-  /** Secondes où le cou (tête en avant) ou le tronc était orange ou rouge. */
+  /**
+   * Secondes en posture « moyenne » (orange), enregistrées avant que l'app ne
+   * garde que deux niveaux : comptées en mauvaise posture.
+   */
+  moyenne?: number;
+  /** Secondes où le cou (tête en avant) ou le tronc était rouge. */
   couAlerte: number;
   troncAlerte: number;
   /**
@@ -38,7 +42,22 @@ export type Tranche = {
   troncArriere?: number;
 };
 
-export type SessionEnregistree = { debut: number; fin: number; secondes: number };
+/**
+ * Session terminée. `secondes` : durée active (sans les pauses). `bilan` et
+ * `serveur` (id de la session sur le serveur) sont absents des sessions
+ * enregistrées avant l'écran de bilan, ou si le serveur était injoignable.
+ * `modele` et `ips` (images analysées par seconde, en moyenne) sont absents des
+ * sessions enregistrées avant le choix du modèle.
+ */
+export type SessionEnregistree = {
+  debut: number;
+  fin: number;
+  secondes: number;
+  bilan?: BilanSession;
+  serveur?: string;
+  modele?: Modele;
+  ips?: number;
+};
 
 export type Historique = { tranches: Tranche[]; sessions: SessionEnregistree[] };
 
@@ -68,7 +87,6 @@ function trancheVide(debut: number): Tranche {
     troncSomme: 0,
     troncSecondes: 0,
     bonne: 0,
-    moyenne: 0,
     ameliorer: 0,
     couAlerte: 0,
     troncAlerte: 0,
@@ -77,14 +95,13 @@ function trancheVide(debut: number): Tranche {
 }
 
 /** Pire niveau mesuré -> catégorie de la répartition ; null si rien de mesuré. */
-function categorie(a: Niveau, b: Niveau): 'bonne' | 'moyenne' | 'ameliorer' | null {
+function categorie(a: Niveau, b: Niveau): 'bonne' | 'ameliorer' | null {
   if (a === 'rouge' || b === 'rouge') return 'ameliorer';
-  if (a === 'orange' || b === 'orange') return 'moyenne';
   if (a === 'vert' || b === 'vert') return 'bonne';
   return null;
 }
 
-const enAlerte = (n: Niveau) => n === 'orange' || n === 'rouge';
+const enAlerte = (n: Niveau) => n === 'rouge';
 
 /** Ajoute une mesure à la tranche de son heure (créée au besoin). */
 export function ajouterEchantillon(tranches: Map<number, Tranche>, e: Echantillon): void {
@@ -168,8 +185,25 @@ function totaliser(tranches: Tranche[]): Totaux {
 
 /** Part du temps en bonne posture, de 0 à 100 ; null si rien n'a été mesuré. */
 function partBonne(t: Totaux): number | null {
-  const categorise = t.bonne + t.moyenne + t.ameliorer;
+  const categorise = t.bonne + t.ameliorer + (t.moyenne ?? 0);
   return categorise > 0 ? (100 * t.bonne) / categorise : null;
+}
+
+/** Part du temps (0–1) avec la tête en avant, le buste penché, le dos avachi. */
+function partsProblemes(t: Totaux): Pick<Situation, 'teteEnAvant' | 'bustePenche' | 'avachi'> {
+  const arriere = t.troncArriere ?? 0;
+  return {
+    teteEnAvant: t.couSecondes > 0 ? t.couAlerte / t.couSecondes : 0,
+    bustePenche: t.troncSecondes > 0 ? (t.troncAlerte - arriere) / t.troncSecondes : 0,
+    avachi: t.troncSecondes > 0 ? arriere / t.troncSecondes : 0,
+  };
+}
+
+function anglesMoyensDe(t: Totaux): Resume['anglesMoyens'] {
+  return {
+    cou: t.couSecondes > 0 ? t.couSomme / t.couSecondes : null,
+    tronc: t.troncSecondes > 0 ? t.troncSomme / t.troncSecondes : null,
+  };
 }
 
 function dans(tranches: Tranche[], debut: Date, fin: Date): Tranche[] {
@@ -187,8 +221,6 @@ export type Resume = {
   /** Écart avec la période précédente, en points de % ; null si l'une des deux est vide. */
   ecart: number | null;
   secondes: number;
-  /** Pourcentages entiers dont la somme fait 100 ; null si aucune mesure. */
-  repartition: { bonne: number; moyenne: number; ameliorer: number } | null;
   barres: Barre[];
   anglesMoyens: { cou: number | null; tronc: number | null };
 };
@@ -252,25 +284,45 @@ export function resumer(tranches: Tranche[], periode: Periode, ref: Date): Resum
   const avant = bornes(periode, decaler(periode, ref, -1));
   const bonneAvant = partBonne(totaliser(dans(tranches, avant.debut, avant.fin)));
 
-  let repartition: Resume['repartition'] = null;
-  const categorise = total.bonne + total.moyenne + total.ameliorer;
-  if (categorise > 0) {
-    const bonne = Math.round((100 * total.bonne) / categorise);
-    const moyenne = Math.min(100 - bonne, Math.round((100 * total.moyenne) / categorise));
-    repartition = { bonne, moyenne, ameliorer: 100 - bonne - moyenne };
-  }
-
   return {
     bonne: bonne === null ? null : Math.round(bonne),
     ecart:
       bonne === null || bonneAvant === null ? null : Math.round(bonne) - Math.round(bonneAvant),
     secondes: total.secondes,
-    repartition,
     barres: barres(periode, courantes, debut, fin),
-    anglesMoyens: {
-      cou: total.couSecondes > 0 ? total.couSomme / total.couSecondes : null,
-      tronc: total.troncSecondes > 0 ? total.troncSomme / total.troncSecondes : null,
-    },
+    anglesMoyens: anglesMoyensDe(total),
+  };
+}
+
+/** Bilan d'une seule session, gardé avec elle sur le téléphone. */
+export type BilanSession = Pick<Situation, 'teteEnAvant' | 'bustePenche' | 'avachi'> & {
+  /** Temps où la posture a été mesurée, en secondes. */
+  secondes: number;
+  /** Part du temps en bonne posture, de 0 à 100, arrondie ; null si rien n'a été mesuré. */
+  bonne: number | null;
+  anglesMoyens: Resume['anglesMoyens'];
+};
+
+export function bilanSession(tranches: Iterable<Tranche>): BilanSession {
+  const total = totaliser([...tranches]);
+  const bonne = partBonne(total);
+  return {
+    secondes: total.secondes,
+    bonne: bonne === null ? null : Math.round(bonne),
+    anglesMoyens: anglesMoyensDe(total),
+    ...partsProblemes(total),
+  };
+}
+
+/** Situation d'une seule session, pour choisir ses conseils et ses exercices. */
+export function situationSession(session: SessionEnregistree): Situation {
+  const bilan = session.bilan;
+  return {
+    secondes: bilan?.secondes ?? 0,
+    teteEnAvant: bilan?.teteEnAvant ?? 0,
+    bustePenche: bilan?.bustePenche ?? 0,
+    avachi: bilan?.avachi ?? 0,
+    sessionLongue: session.secondes >= SESSION_LONGUE_SECONDES,
   };
 }
 
@@ -299,12 +351,7 @@ export function situation(historique: Historique, maintenant: Date, jours = 7): 
   const total = totaliser(historique.tranches.filter((t) => t.debut >= depuis.getTime()));
   return {
     secondes: total.secondes,
-    teteEnAvant: total.couSecondes > 0 ? total.couAlerte / total.couSecondes : 0,
-    bustePenche:
-      total.troncSecondes > 0
-        ? (total.troncAlerte - (total.troncArriere ?? 0)) / total.troncSecondes
-        : 0,
-    avachi: total.troncSecondes > 0 ? (total.troncArriere ?? 0) / total.troncSecondes : 0,
+    ...partsProblemes(total),
     sessionLongue: historique.sessions.some(
       (s) => s.fin >= depuis.getTime() && s.secondes >= SESSION_LONGUE_SECONDES,
     ),

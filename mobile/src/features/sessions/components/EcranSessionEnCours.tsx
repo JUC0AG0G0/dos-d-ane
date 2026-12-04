@@ -5,24 +5,33 @@ import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { IconeAlerte, IconeFermer, IconeFeuille, IconeInfoRond } from '@/components/icones';
+import type { Modele } from '@/features/analysis';
 import { couleurs, couleursNiveau, espaces, polices, rayons } from '@/styles/theme';
 import { formaterDuree } from '@/utils/duree';
 
+import { useAlertePosture } from '../hooks/useAlertePosture';
 import { useEnregistrementSession } from '../hooks/useEnregistrementSession';
+import { useSessionServeur } from '../hooks/useSessionServeur';
 import { messagePosture, type MessagePosture, type Mesure } from '../mesure';
 import { CameraAnalyse, type CommandesCamera } from './CameraAnalyse';
 
-/** Session en cours : la caméra filme en continu ; seuls les angles et leur couleur sont gardés. */
-export function EcranSessionEnCours() {
+/**
+ * Session en cours : la caméra filme en continu, analysée par `modele` ; seuls
+ * les angles et leur couleur sont gardés, avec la moyenne des images par seconde.
+ */
+export function EcranSessionEnCours({ modele }: { modele: Modele }) {
   useKeepAwake();
 
   const camera = useRef<CommandesCamera>(null);
+  const ips = useRef({ somme: 0, nombre: 0 });
   const [mesure, setMesure] = useState<Mesure | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const [enPause, setEnPause] = useState(false);
   const [secondes, setSecondes] = useState(0);
   const [enregistrement, setEnregistrement] = useState(false);
   const session = useEnregistrementSession();
+  const serveur = useSessionServeur();
+  const alerte = useAlertePosture();
 
   useEffect(() => {
     if (enPause) return;
@@ -33,9 +42,12 @@ export function EcranSessionEnCours() {
   function basculerPause() {
     if (enPause) {
       camera.current?.reprendre();
+      serveur.reprendre();
     } else {
       camera.current?.pause();
       session.interrompre();
+      serveur.pause();
+      alerte.reinitialiser();
     }
     setEnPause(!enPause);
   }
@@ -48,11 +60,14 @@ export function EcranSessionEnCours() {
         style: 'destructive',
         onPress: async () => {
           setEnregistrement(true);
-          try {
-            await session.terminer(secondes);
-          } finally {
-            router.back();
-          }
+          const idServeur = await serveur.terminer();
+          const { somme, nombre } = ips.current;
+          const debut = await session.terminer(secondes, {
+            serveur: idServeur ?? undefined,
+            modele,
+            ips: nombre ? Math.round(somme / nombre) : undefined,
+          });
+          router.replace({ pathname: '/bilan/[debut]', params: { debut: String(debut) } });
         },
       },
     ]);
@@ -104,9 +119,18 @@ export function EcranSessionEnCours() {
       <View style={styles.contenu}>
         <CameraAnalyse
           ref={camera}
+          modele={modele}
           style={styles.zoneAnalyse}
           onMesure={(lue) => {
-            if (!enPause) session.ajouter(lue);
+            if (!enPause) {
+              session.ajouter(lue);
+              serveur.ajouter(lue);
+              alerte.ajouter(lue);
+              if (lue.ips) {
+                ips.current.somme += lue.ips;
+                ips.current.nombre++;
+              }
+            }
             setMesure(lue);
             setErreur(null);
           }}

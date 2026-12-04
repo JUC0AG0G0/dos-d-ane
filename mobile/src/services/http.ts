@@ -1,5 +1,9 @@
+import { fetch as fetchExpo } from 'expo/fetch';
+
 import { env } from '@/config/env';
 import { jetonActuel, signalerSessionExpiree } from '@/store/auth.store';
+
+import { decouperSse } from './sse';
 
 export class ApiError extends Error {
   readonly status: number;
@@ -55,9 +59,55 @@ export async function request<T>(method: Method, path: string, body?: unknown): 
   return data as T;
 }
 
+/**
+ * Adresse et en-têtes d'un fichier de l'API, pour un composant qui le charge
+ * lui-même (Image, vidéo) sans passer par `request` : il faut lui donner le jeton.
+ */
+export function sourceApi(path: string): { uri: string; headers: Record<string, string> } {
+  const token = jetonActuel();
+  return {
+    uri: `${env.apiUrl}${path}`,
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  };
+}
+
+/**
+ * Suit un flux Server-Sent Events jusqu'à sa fermeture ou `signal.abort()`.
+ * Le fetch de React Native ne lit pas une réponse au fil de l'eau : celui
+ * d'Expo, oui.
+ */
+async function events(
+  path: string,
+  surEvenement: (event: string, data: string) => void,
+  signal: AbortSignal,
+): Promise<void> {
+  const token = jetonActuel();
+  const response = await fetchExpo(`${env.apiUrl}${path}`, {
+    headers: {
+      Accept: 'text/event-stream',
+      ...(token && { Authorization: `Bearer ${token}` }),
+    },
+    signal,
+  });
+  if (!response.ok || !response.body) {
+    if (response.status === 401 && token) signalerSessionExpiree();
+    throw new ApiError(response.status, undefined);
+  }
+  const lecteur = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let reste = '';
+  for (;;) {
+    const { value, done } = await lecteur.read();
+    if (done) return;
+    const decoupe = decouperSse(reste + value);
+    reste = decoupe.reste;
+    for (const message of decoupe.messages) surEvenement(message.event, message.data);
+  }
+}
+
 export const http = {
   get: <T>(path: string) => request<T>('GET', path),
   post: <T>(path: string, body?: unknown) => request<T>('POST', path, body),
   patch: <T>(path: string, body?: unknown) => request<T>('PATCH', path, body),
   delete: <T>(path: string) => request<T>('DELETE', path),
+  events,
 };

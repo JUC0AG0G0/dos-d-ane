@@ -38,6 +38,8 @@ class Bocal:
         self.alerte = None             # cause de l'alerte en cours
         self.autre = None              # (cause devenue la plus fréquente pendant l'alerte, depuis quand)
         self.fins = {}                 # cause → instant de la fin de sa dernière alerte
+        self.redresse = None           # première image bonne depuis la dernière mauvaise
+        self.fin = None                # fin enregistrée de la dernière alerte terminée (voir terminer())
 
     def elaguer(self, instant):
         """Retire les billes trop vieilles. Renvoie les événements, comme ajouter().
@@ -55,6 +57,11 @@ class Bocal:
         return self.terminer(instant) if self.alerte else []
 
     def terminer(self, instant):
+        """Fin d'alerte. self.fin = moment où la personne s'est redressée : l'alerte, elle, reste
+        ouverte le temps que le taux passe sous TAUX_FIN (~40 s), mais ce délai n'est pas du temps
+        passé mal assis. Sans redressement vu (fenêtre vidée par une absence) : maintenant.
+        """
+        self.fin = self.redresse if self.redresse is not None else instant
         ancienne = self.alerte
         self.alerte = self.depuis = self.autre = None
         self.fins[ancienne] = instant
@@ -89,6 +96,10 @@ class Bocal:
     def ajouter(self, instant, cause, a):
         """Ajoute le verdict d'une image. Renvoie la liste des événements : ("debut" / "fin", cause)."""
         self.billes.append((instant, cause, a))
+        if cause is not None:
+            self.redresse = None       # repenché : le redressement d'avant ne compte plus
+        elif self.redresse is None:
+            self.redresse = instant
         self.elaguer(instant)
         taux = self.taux()
         noms = Counter(self.regroupement.get(c, c) for _, c, _ in self.billes if c)
@@ -101,7 +112,8 @@ class Bocal:
                 self.depuis = instant
             # anti-rafale par cause : un « cou penché » juste après un « dos penché » reste signalé
             if instant - self.depuis >= self.confirmation and self.anti_rafale_passe(principale, instant):
-                self.alerte = principale
+                # l'alerte peut sonner sur une image bonne : sa fin ne doit pas tomber avant son début
+                self.alerte, self.redresse = principale, None
                 return [("debut", principale)]
             return []
         if taux < TAUX_FIN:
@@ -115,8 +127,8 @@ class Bocal:
         elif self.autre is None or self.autre[0] != principale:
             self.autre = (principale, instant)
         elif instant - self.autre[1] >= self.confirmation and self.anti_rafale_passe(principale, instant):
-            ancienne, self.alerte, self.autre = self.alerte, principale, None
-            self.fins[ancienne] = instant
+            ancienne, self.alerte, self.autre, self.redresse = self.alerte, principale, None, None
+            self.fins[ancienne] = self.fin = instant      # relais d'une autre cause, pas un redressement
             return [("fin", ancienne), ("debut", principale)]
         return []
 

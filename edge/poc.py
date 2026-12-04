@@ -40,7 +40,7 @@ import queue
 import signal
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from posture.angles import angles
 from posture.camera import capturer, ouvrir_camera
@@ -82,6 +82,11 @@ def heure_utc(moment):
     return moment.astimezone(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
+def heure_de(instant):
+    """Instant time.monotonic() passé (ex. Bocal.fin) → heure locale."""
+    return datetime.now() - timedelta(seconds=time.monotonic() - instant)
+
+
 class Session:
     """Numérote les événements et résumés, les affiche, les écrit, et les envoie au serveur en mode service.
 
@@ -102,8 +107,9 @@ class Session:
         self.debuts = {}            # cause → heure de début de l'alerte en cours
         self.nombre = 0             # alertes déclenchées
 
-    def envoyer_evenement(self, cause, phase, moyennes=None, detail=None):
-        maintenant = datetime.now()
+    def envoyer_evenement(self, cause, phase, moyennes=None, detail=None, fin=None):
+        """fin : heure de fin à enregistrer si ce n'est pas maintenant (le redressement, voir Bocal.terminer)."""
+        maintenant = fin or datetime.now()
         if phase == "debut" or cause not in self.ids:
             self.ids[cause] = self.numeros.evenement()
         id_alerte = self.ids[cause] if phase == "debut" else self.ids.pop(cause)
@@ -225,7 +231,8 @@ class Analyse:
             posture = "ignorée" if vue else "absent"
         for liste, bocal in evenements:
             for phase, nom in liste:
-                session.envoyer_evenement(nom, phase, bocal.moyennes(), bocal.detail())
+                fin = heure_de(bocal.fin) if phase == "fin" else None
+                session.envoyer_evenement(nom, phase, bocal.moyennes(), bocal.detail(), fin)
         phase_assis = assis.maj(instant, vue)
         if phase_assis:
             session.envoyer_evenement("Assis trop longtemps", phase_assis)
@@ -270,8 +277,9 @@ class Analyse:
         print("\nSession terminée.")
         try:
             for bocal in (self.avant, self.allonge):
-                if bocal.alerte:
-                    self.session.envoyer_evenement(bocal.alerte, "fin", bocal.moyennes(), bocal.detail())
+                if bocal.alerte:            # déjà redressé avant l'arrêt : la fin est ce redressement
+                    fin = heure_de(bocal.redresse) if bocal.redresse is not None else None
+                    self.session.envoyer_evenement(bocal.alerte, "fin", bocal.moyennes(), bocal.detail(), fin)
             if self.assis.alerte:
                 self.session.envoyer_evenement("Assis trop longtemps", "fin")
             if self.precedente:
