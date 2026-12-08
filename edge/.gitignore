@@ -3,3 +3,6 @@ models/*.tflite
 
 # Mesures des volontaires : données personnelles, jamais sur GitHub
 resultats/
+
+# Modèle de la forêt : appris sur les mesures des volontaires, jamais sur GitHub
+models/*.joblib
