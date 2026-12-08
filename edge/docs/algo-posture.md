@@ -1,6 +1,6 @@
 # Comment l'algorithme détecte la posture
 
-> Explication simple de l'algorithme du POC edge : les points, les axes, les angles, les seuils, et et le plan pour entraîner un classifieur à la place des règles (§9).
+> Explication simple de l'algorithme du POC edge : les points, les axes, les angles, les seuils, et l'essai d'un classifieur appris à la place des règles (§9).
 > Détails techniques et code : [poc-raspberry.md](poc-raspberry.md) §5. Choix, RGPD et messages vers le serveur : [audit technique](Audit_technique_final_Fil_Rouge_Master_UHA_4_0_v3.md) §7 et §15.
 
 ---
@@ -87,7 +87,7 @@ Pourquoi un bocal commun : tête, cou et dos avancent souvent ensemble, et la ca
 | Les angles bougent dans le bon sens pour chaque posture | ✅ vérifié dans `live.py` |
 | Vérifier les seuils sur des volontaires (étapes 4 et 5, T5) | ✅ **4 volontaires** : tête en avant / dos penché F1 0,82 ensemble (ci-dessous) ; « allongé » ✅ sur 1 personne |
 | `poc.py` : filtre dans le temps, cadence, temps assis, événements | ✅ écrit (12/10) ; ⏳ à tester en vraie session (fausses alertes par heure, T7) |
-| (Itération 2) classifieur appris à la place des règles, plan au §9 | ⬜ |
+| (Itération 2) classifieur appris à la place des règles (§9) | 🟡 temps 1 fait (08/12, 4 volontaires) : la forêt ne bat pas les règles, **règles gardées** ; à refaire avec plus de volontaires (session d'enregistrement) |
 
 **T5 : 4 volontaires (12/10, Thunder, `outils/enregistrer.py`, 2 min de calibration puis chaque posture 30 s)** — détail dans [poc-raspberry.md](poc-raspberry.md) §7. Score F1 image par image, une posture contre la bonne posture :
 
@@ -678,7 +678,7 @@ Le format exact des trois messages et leur transport (WebSocket, HTTPS, SSE, not
 
 ## 9. Entraîner un classifieur à la place des règles (itération 2)
 
-> Plan prêt, **pas encore fait**. Objectif : vérifier si un modèle appris décide mieux que les règles écrites à la main (hypothèse E16 de l'[audit](Audit_technique_final_Fil_Rouge_Master_UHA_4_0_v3.md) §16 et §21), et c'est la partie « IA entraînée » du projet.
+> **Temps 1 fait le 08/12/2026** sur les 4 volontaires déjà enregistrés : la forêt ne bat pas les règles, qui sont gardées (résultats : §9.7). Prochaine étape : réentraîner avec plus de volontaires, enregistrés par la session d'enregistrement ([plan-enregistrement.md](plan-enregistrement.md)). Objectif : vérifier si un modèle appris décide mieux que les règles écrites à la main (hypothèse E16 de l'[audit](Audit_technique_final_Fil_Rouge_Master_UHA_4_0_v3.md) §16 et §21), et c'est la partie « IA entraînée » du projet.
 
 ### 9.1 Ce qui change, ce qui ne change pas
 
@@ -740,9 +740,9 @@ Ce qu'on peut raisonnablement attendre : une cause plus souvent juste et une par
 
 ### 9.5 Mise en place
 
-**1. Dépendance.** scikit-learn (version figée) dans une nouvelle option `ia` de `pyproject.toml`, pour ne pas alourdir le reste ; sur le Pi : `pip install -e ".[pi,dev,ia]"`.
+**1. Dépendance** ✅ (08/12/2026, `scikit-learn==1.9.1`). scikit-learn (version figée) dans une nouvelle option `ia` de `pyproject.toml`, pour ne pas alourdir le reste ; sur le Pi : `pip install -e ".[pi,dev,ia]"`.
 
-**2. Script `outils/classifieur.py`**, lancé sur le Pi (les CSV y sont déjà, ils ne doivent pas être copiés sur GitHub ; l'entraînement prend quelques secondes). Plus tard, avec les sessions d'enregistrement, le même script tournera sur un PC avec l'export du site : [plan-enregistrement.md](plan-enregistrement.md) §6. Le cœur du script :
+**2. Script `outils/classifieur.py`** ✅ (08/12/2026 ; ce qu'il fait vraiment et ses résultats : [entrainement-foret.md](entrainement-foret.md)), lancé sur le Pi (les CSV y sont déjà, ils ne doivent pas être copiés sur GitHub ; l'entraînement prend quelques secondes). Plus tard, avec les sessions d'enregistrement, le même script tournera sur un PC avec l'export du site : [plan-enregistrement.md](plan-enregistrement.md) §6. Le cœur du script :
 
 ```python
 from sklearn.ensemble import RandomForestClassifier
@@ -763,6 +763,10 @@ foret.fit(X, y)                   # modèle final, sur tout le monde
 
 Le script affiche, pour les règles, l'arbre et la forêt : F1 global, F1 par personne, matrice de confusion, l'arbre appris (`sklearn.tree.export_text`) et l'importance des angles. Le modèle final est enregistré dans `models/classifieur.joblib`, **jamais commité** (appris sur des données personnelles) : ajouter `models/*.joblib` à `.gitignore`.
 
+Au temps 1, le modèle final **n'a pas été enregistré** : les règles restent meilleures (§9.7).
+
+**Étapes 3 à 5 : seulement si un classifieur bat les règles**, au temps 2.
+
 **3. Brancher dans le code.** Un module `posture/classifieur.py` charge le modèle et renvoie **exactement le même format** que `postures()` (`{posture: (mauvaise ?, règle)}`), pour que rien d'autre ne change. Dans `poc.py`, une option `--classifieur` choisit la source du verdict :
 
 ```python
@@ -778,6 +782,12 @@ On garde les règles par défaut et comme secours. La forêt donne une **probabi
 ### 9.6 Plus tard : des étiquettes en vraie vie
 
 Pour vérifier en conditions réelles, il faudra des étiquettes hors des postures jouées : un bouton **« alerte juste / fausse »** dans l'app (n'apprend que des moments où une alerte a sonné), une **question ponctuelle** « comment êtes-vous assis ? » 2 à 3 fois par jour (couvre aussi les postures ratées), ou l'**annotation par l'admin** sur le squelette (sans image, consigne « annoter les données »). Uniquement en **session d'annotation consentie** (points envoyés avec un identifiant pseudonyme, conservation limitée) ; en session normale, les points ne quittent pas le Pi ([audit](Audit_technique_final_Fil_Rouge_Master_UHA_4_0_v3.md) §7.2). Proposition détaillée (session d'enregistrement lancée depuis l'app, étiquette = consigne, vérification par l'admin) : [plan-enregistrement.md](plan-enregistrement.md).
+
+### 9.7 Résultats
+
+**Temps 1 (08/12/2026), 4 volontaires** : sur l'alerte « penché en avant », la forêt ne bat pas les règles (F1 0,75 à 0,78 contre **0,81**) : elle trouve plus de mauvaises postures, dont la tête en avant calée au dossier, mais sonne sur 17 à 46 % des images en bonne posture (règles : 9,7 %). L'arbre appris retrouve presque les seuils des règles (tronc 14°, tête 46°, cou 42°). **Règles gardées** ; prochaine étape : réentraîner avec les volontaires de la session d'enregistrement.
+
+Conditions, chiffres complets, matrices de confusion, arbre appris et décision : **[entrainement-foret.md](entrainement-foret.md)**.
 
 ---
 
