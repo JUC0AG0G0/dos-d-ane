@@ -1,0 +1,141 @@
+# Session d'enregistrement et forêt aléatoire : le plan
+
+> **Proposition du 08/12/2026, à valider avec l'équipe.** Elle revient sur la décision « les points du corps ne quittent plus le poste » ([audit](Audit_technique_final_Fil_Rouge_Master_UHA_4_0_v3.md) §12, fin), mais **seulement** pour un type de session à part, avec des volontaires d'accord.
+
+Enregistrer des postures étiquetées depuis l'app, les faire vérifier par l'admin, puis entraîner la forêt aléatoire sur ces données. Le classifieur lui-même (modèle, entrées, évaluation, branchement dans `poc.py`) : [algo-posture.md](algo-posture.md) §9. La liaison Pi ↔ serveur sur laquelle tout s'appuie : [plan-liaison.md](plan-liaison.md) et [liaison-serveur.md](liaison-serveur.md).
+
+Légende : ✅ fait · 🔜 à faire.
+
+## 1. Pourquoi
+
+- Le sujet demande que l'admin puisse **annoter les données** et que le travail puisse **alimenter de futurs modèles d'IA** ([audit](Audit_technique_final_Fil_Rouge_Master_UHA_4_0_v3.md) §2 et §16).
+- Les données étiquetées d'aujourd'hui sont trop maigres pour conclure ([algo-posture.md](algo-posture.md) §9.3) : 4 personnes, cou penché chez une seule, avachi léger confondu avec « calé au dossier », pas de tête en avant calée au dossier. Il en faut au moins 10.
+- L'enregistrement actuel (`outils/enregistrer.py`) se lance en SSH, avec un opérateur qui lit les consignes à voix haute : impossible sans nous, impossible sur plusieurs postes.
+
+## 2. Deux types de session
+
+| | Session normale (aujourd'hui) | Session d'enregistrement |
+|---|---|---|
+| Qui | tout utilisateur | volontaire qui a **coché son accord** |
+| But | détecter les mauvaises postures | constituer des données étiquetées |
+| Ce qui part au serveur | état en direct, alertes, résumés ; **aucun point du corps** | **les 17 points + l'étiquette** de chaque image, en plus |
+| Identité dans les données | le compte | un **pseudonyme** (P05…) |
+| Conservation | celle du compte | **limitée** (§8) |
+
+Les deux ne se mélangent jamais : une session normale n'envoie toujours aucun point, et le serveur le vérifie aussi (§4).
+
+## 3. Déroulé d'une session d'enregistrement
+
+1. Dans l'app, le volontaire choisit « Enregistrement », lit à quoi servent les données, coche son accord et appuie sur Démarrer.
+2. Le serveur crée une session de type **enregistrement** et envoie `session:start` au Pi, comme pour une session normale.
+3. Le Pi déroule le programme d'`enregistrer.py`, sans fenêtre : 2 min de travail normal (calibration), puis chaque posture 30 s dans un ordre tiré au hasard, avec 15 s de retour à la normale entre deux. Environ 5 min en tout, 3 images par seconde.
+4. À chaque image, le Pi :
+   - calcule les 17 points (l'image n'existe qu'en mémoire, comme toujours) ;
+   - envoie les points avec l'**étiquette de l'étape en cours** (`FORWARD_HEAD`, `GOOD`…), par la file d'envoi déjà faite (SQLite, renvoi après coupure, sans doublon) ;
+   - envoie l'**étape en cours** (consigne, temps restant) dans le direct, que l'app affiche en grand.
+5. À la fin, l'enregistrement apparaît côté admin, « à vérifier ».
+
+**C'est le Pi qui mène le déroulé** : l'étiquette d'une image doit être la consigne affichée à ce moment-là, donc une seule horloge décide du changement d'étape. L'app ne fait qu'afficher ce que le Pi annonce. Comme dans `enregistrer.py`, l'étape suivante est annoncée 5 s avant, et les 5 premières secondes de chaque étape sont étiquetées `TRANSITION` (la personne bouge encore).
+
+```text
+App : « Démarrer un enregistrement » (accord coché)
+  → serveur : session ENREGISTREMENT → session:start
+  → Pi : déroulé d'enregistrer.py, sans fenêtre
+       ├─ chaque image : 17 points + étiquette → serveur (file d'envoi)
+       └─ étape en cours → WebSocket → flux /live → app (consigne, compte à rebours)
+  → site admin : vérifier chaque étape (valider / retirer)
+  → export CSV des étapes validées → entraînement de la forêt
+```
+
+## 4. Stockage et vie privée
+
+| Où | Quoi | Combien de temps |
+|---|---|---|
+| Pi | file d'envoi SQLite | jusqu'à la réception par le serveur, puis effacé |
+| Serveur | tables `captures` et `keypoints` (déjà là), avec en plus l'étiquette, le côté vu et le statut de l'étape | durée limitée (§8) ; étape retirée : supprimée tout de suite |
+| Nulle part | l'image | jamais |
+
+- Une capture = une ligne `captures` (heure, étiquette, côté) + 17 lignes `keypoints` (partie du corps, x, y, confiance). Un enregistrement ≈ 950 captures.
+- **Les angles ne sont pas stockés** : on les recalcule à l'entraînement avec le même code que le Pi (`posture/angles.py`). Une seule façon de les calculer, et un nouvel angle peut être essayé sur les anciennes données sans réenregistrer personne.
+- Le Pi ne peut envoyer des points **que** dans une session d'enregistrement : ailleurs, le serveur répond `403`. La règle « aucun point en session normale » est ainsi vérifiée des deux côtés.
+- L'export pour l'entraînement est pseudonymisé, téléchargé par l'admin seulement, jamais commité, supprimé après usage.
+
+## 5. Annotation : l'étiquette vient de la consigne, l'admin vérifie
+
+L'étiquette de chaque image est **mise automatiquement** : c'est la consigne en cours. L'admin ne réannote pas les images une par une : il vérifie, **étape par étape**, que la consigne a été suivie.
+
+Pourquoi pas une annotation à la main de chaque image, sur le squelette : des milliers d'images, au jugé ; et un squelette montre exactement ce que voit le modèle, donc l'annotateur referait les règles dans sa tête, et la forêt apprendrait ses règles au lieu de la réalité.
+
+### Ce que voit l'admin
+
+Pour chaque étape : quelques squelettes dessinés à partir des points (début, milieu, fin ; traits entre les points, sur fond blanc, **aucune image**), la courbe des angles tête et tronc sur l'étape, comparée à la bonne posture de la même personne, et la consigne attendue.
+
+```text
+P05 · « Tête en avant » (30 s, 90 images)
+
+  début            milieu            fin               consigne suivie ?
+    o                 o                 o              ✅ Valider
+     \                 \                 \             ❌ Retirer
+      |                 |                 |
+     / \               / \               / \
+
+  Tête   ▁▂▂▃▃▃▃▃▃▃▃▃▃▃  48° → 37°   (bonne posture de P05 : 58°)
+  Tronc  ▃▃▃▃▃▃▃▃▃▃▃▃▃▃   3° →  4°
+```
+
+| Ce qu'il voit | Décision |
+|---|---|
+| la tête part devant l'épaule, la courbe de la tête descend | ✅ valider |
+| squelette presque identique à la bonne posture, courbes plates | ❌ consigne pas suivie : retirer |
+| squelette qui saute ou à moitié vide | ❌ mal vu : retirer |
+| changement de posture au milieu de l'étape | ❌ retirer |
+
+Un enregistrement compte 8 étapes à vérifier (la calibration ne sert jamais à entraîner), avec un bouton « tout valider » : environ une minute par personne. Le site signale les enregistrements en attente (« 4 enregistrements à vérifier »).
+
+Limite : l'admin voit des points, pas la personne. Il attrape les grosses erreurs (consigne pas suivie, personne mal vue), pas les nuances : c'est pour ça qu'il valide ou retire une étape, sans jamais changer son étiquette.
+
+### Statut d'une étape
+
+| Statut | Sert à l'entraînement | Points |
+|---|---|---|
+| **À vérifier** (personne n'a regardé) | non | gardés ; supprimés automatiquement à la fin de la durée de conservation |
+| **Validée** | **oui** | gardés jusqu'à la fin de la durée de conservation |
+| **Retirée** | non | **supprimés tout de suite** ; seul le compte reste, pour le rapport (« 3 étapes retirées sur 42 ») |
+
+Le volontaire n'attend pas l'admin : son enregistrement est fini dès qu'il appuie sur Terminer. Un oubli de l'admin ne casse rien, il donne seulement moins de données au prochain entraînement.
+
+## 6. Entraîner la forêt
+
+**Ce qui entre dans l'entraînement** : les étapes validées, moins les images `TRANSITION`, moins la `CALIBRATION`.
+
+| Temps | Où | Données | Quand |
+|---|---|---|---|
+| 1 | **sur le Pi** | les CSV d'`enregistrer.py` déjà dans `edge/resultats/` (P01–P04, et les volontaires enregistrés au terminal d'ici là) | dès maintenant ([algo-posture.md](algo-posture.md) §9.5) |
+| 2 | **sur un PC** | l'export du site + les CSV du terminal, copiés du Pi par `scp` dans `edge/resultats/` (jamais commité) | une fois les sessions d'enregistrement en place (R6) |
+
+- Le **même script** (`outils/classifieur.py`) lit les deux sources : l'export a les mêmes colonnes que les CSV du terminal.
+- Les CSV du terminal n'ont pas de statut : l'opérateur a vu chaque volontaire faire les postures, on les compte comme vérifiés. Une étape connue comme ratée (P03, « tête en avant » calé au dossier) peut être écartée dans le script.
+- Pourquoi un PC au temps 2 : l'export y arrive de toute façon, les graphiques du rapport s'y font mieux, et avec plusieurs Pi on entraîne une fois pour tous.
+- Seul le modèle (`models/classifieur.joblib`, quelques Ko, jamais commité) va sur le Pi, qui ne fait que **prédire**.
+
+## 7. Étapes
+
+En parallèle, dès maintenant : forêt sur les CSV du Pi (temps 1) et nouveaux volontaires au terminal, pour viser 10 personnes.
+
+| Étape | Où | Contenu | Fini quand |
+|---|---|---|---|
+| R0 🔜 | doc | ce plan validé par l'équipe (§8) ; contrat exact (type de session, champs, message d'étape, route des points) dans [liaison-serveur.md](liaison-serveur.md) | l'équipe est d'accord, contrat écrit |
+| R1 🔜 | serveur | type de session (normale / enregistrement), accord et pseudonyme, étiquette et côté sur `captures`, statut des étapes ; points d'un Pi refusés (`403`) hors enregistrement | un Pi envoie des points dans un enregistrement, et se fait refuser dans une session normale |
+| R2 🔜 | Pi | mode enregistrement dans `poc.py --service` : déroulé d'`enregistrer.py` sans fenêtre, points envoyés par la file d'envoi | un enregistrement lancé depuis le site arrive complet au serveur, même avec une coupure |
+| R3 🔜 | Pi → app | l'étape en cours (consigne, étiquette, temps restant) dans le flux `/live` | la consigne change à la seconde près dans le flux |
+| R4 🔜 | app | écran « Enregistrement » : à quoi servent les données, accord, consigne en grand, compte à rebours | un volontaire s'enregistre seul, sans opérateur ni SSH |
+| R5 🔜 | site admin | liste des enregistrements, squelettes et courbes par étape, valider / retirer, export CSV des étapes validées | un enregistrement est vérifié en une minute et exporté |
+| R6 🔜 | IA | forêt entraînée sur l'export + les CSV du terminal, comparée aux règles | résultats dans la fiche de [poc-raspberry.md](poc-raspberry.md) §7 et dans le rapport |
+
+## 8. À décider avec l'équipe
+
+- **Le principe** : des points du corps sur le serveur, mais seulement en session d'enregistrement, avec accord (retour sur l'audit §12).
+- **La durée de conservation** des points (proposition : la durée du projet, environ 6 mois, puis suppression).
+- **Le pseudonyme** : créé par le serveur au premier enregistrement d'un compte (proposition), ou tapé.
+- **L'écran de l'app** (R4) : avec Eron.
+- Au passage : les sessions du **téléphone** envoient déjà des points au serveur (captures) ; à mettre en cohérence avec l'audit en même temps.
