@@ -660,6 +660,7 @@ Points clés :
 | Frame / image / vidéo | RAM de l'edge | **Jamais stockée**, effacée après l'inférence |
 | Keypoints en session réelle | RAM de l'edge | **jamais envoyés ni stockés** : ils servent au calcul des angles, puis sont oubliés |
 | Keypoints des enregistrements de volontaires (dataset, §16) | CSV sur l'edge (`resultats/`), hors de Git | jusqu'au réglage des seuils et à la constitution du dataset, avec un code par personne (`P01`…) ; effacés si la personne le demande |
+| Keypoints des sessions d'enregistrement (volontaires d'accord, [plan-enregistrement.md](plan-enregistrement.md)) | serveur, sous pseudonyme | **6 mois**, puis suppression ; étape retirée par l'admin : supprimée tout de suite |
 | État en direct (angles, posture, score) | relayé par le serveur | **jamais stocké** |
 | Résumés de 5 min, événements | serveur | 12 mois, puis effacement ou agrégation |
 | Agrégats anonymes (par poste, globaux) | serveur | durée du projet |
@@ -667,6 +668,8 @@ Points clés :
 | Compte utilisateur | serveur | jusqu'à sa suppression par l'utilisateur ; suppression en cascade de ses données |
 
 **Changement par rapport à la v3 initiale** : elle prévoyait de stocker les keypoints 6 mois sur le serveur, pour annoter et réanalyser. On y renonce : les points du corps de chaque personne ne quittent plus le poste (minimisation, RGPD art. 5). Le dataset exigé par le sujet vient des enregistrements étiquetés de volontaires consentants (§16), et la souplesse des règles vient des seuils envoyés par le serveur (§7.1).
+
+**Exception décidée le 08/12/2026** : dans une **session d'enregistrement** (volontaire d'accord, sous pseudonyme), les points du corps et leur étiquette partent au serveur pour que l'admin les vérifie et qu'on entraîne le classifieur ; conservés 6 mois. En session normale, rien ne change, et le serveur refuse les points d'un Pi hors enregistrement. Détails : [plan-enregistrement.md](plan-enregistrement.md).
 
 ---
 

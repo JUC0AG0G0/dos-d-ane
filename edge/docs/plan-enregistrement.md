@@ -1,6 +1,6 @@
 # Session d'enregistrement et forêt aléatoire : le plan
 
-> **Proposition du 08/12/2026, à valider avec l'équipe.** Elle revient sur la décision « les points du corps ne quittent plus le poste » ([audit](Audit_technique_final_Fil_Rouge_Master_UHA_4_0_v3.md) §12, fin), mais **seulement** pour un type de session à part, avec des volontaires d'accord.
+> **Principe validé par l'équipe le 08/12/2026**, avec une conservation de 6 mois. Il revient sur la décision « les points du corps ne quittent plus le poste » ([audit](Audit_technique_final_Fil_Rouge_Master_UHA_4_0_v3.md) §12, mis à jour), mais **seulement** pour un type de session à part, avec des volontaires d'accord. Restent à décider : §8.
 
 Enregistrer des postures étiquetées depuis l'app, les faire vérifier par l'admin, puis entraîner la forêt aléatoire sur ces données. Le classifieur lui-même (modèle, entrées, évaluation, branchement dans `poc.py`) : [algo-posture.md](algo-posture.md) §9. La liaison Pi ↔ serveur sur laquelle tout s'appuie : [plan-liaison.md](plan-liaison.md) et [liaison-serveur.md](liaison-serveur.md).
 
@@ -20,7 +20,7 @@ Légende : ✅ fait · 🔜 à faire.
 | But | détecter les mauvaises postures | constituer des données étiquetées |
 | Ce qui part au serveur | état en direct, alertes, résumés ; **aucun point du corps** | **les 17 points + l'étiquette** de chaque image, en plus |
 | Identité dans les données | le compte | un **pseudonyme** (P05…) |
-| Conservation | celle du compte | **limitée** (§8) |
+| Conservation | celle du compte | **6 mois**, puis suppression |
 
 Les deux ne se mélangent jamais : une session normale n'envoie toujours aucun point, et le serveur le vérifie aussi (§4).
 
@@ -52,7 +52,7 @@ App : « Démarrer un enregistrement » (accord coché)
 | Où | Quoi | Combien de temps |
 |---|---|---|
 | Pi | file d'envoi SQLite | jusqu'à la réception par le serveur, puis effacé |
-| Serveur | tables `captures` et `keypoints` (déjà là), avec en plus l'étiquette, le côté vu et le statut de l'étape | durée limitée (§8) ; étape retirée : supprimée tout de suite |
+| Serveur | tables `captures` et `keypoints` (déjà là), avec en plus l'étiquette, le côté vu et le statut de l'étape | 6 mois ; étape retirée : supprimée tout de suite |
 | Nulle part | l'image | jamais |
 
 - Une capture = une ligne `captures` (heure, étiquette, côté) + 17 lignes `keypoints` (partie du corps, x, y, confiance). Un enregistrement ≈ 950 captures.
@@ -132,10 +132,10 @@ En parallèle, dès maintenant : forêt sur les CSV du Pi (temps 1) et nouveaux 
 | R5 🔜 | site admin | liste des enregistrements, squelettes et courbes par étape, valider / retirer, export CSV des étapes validées | un enregistrement est vérifié en une minute et exporté |
 | R6 🔜 | IA | forêt entraînée sur l'export + les CSV du terminal, comparée aux règles | résultats dans la fiche de [poc-raspberry.md](poc-raspberry.md) §7 et dans le rapport |
 
-## 8. À décider avec l'équipe
+## 8. Décisions de l'équipe
 
-- **Le principe** : des points du corps sur le serveur, mais seulement en session d'enregistrement, avec accord (retour sur l'audit §12).
-- **La durée de conservation** des points (proposition : la durée du projet, environ 6 mois, puis suppression).
-- **Le pseudonyme** : créé par le serveur au premier enregistrement d'un compte (proposition), ou tapé.
-- **L'écran de l'app** (R4) : avec Eron.
-- Au passage : les sessions du **téléphone** envoient déjà des points au serveur (captures) ; à mettre en cohérence avec l'audit en même temps.
+- ✅ **Le principe** (08/12/2026) : des points du corps sur le serveur, mais seulement en session d'enregistrement, avec accord ; l'audit §12 est mis à jour.
+- ✅ **La durée de conservation** (08/12/2026) : 6 mois, puis suppression.
+- ✅ **Le pseudonyme** (08/12/2026) : créé par le serveur au premier enregistrement d'un compte, jamais tapé.
+- ✅ **L'écran de l'app** (R4) : fait par Artem, comme le reste de la chaîne (serveur, Pi, site).
+- 🔜 Au passage : les sessions du **téléphone** envoient déjà des points au serveur (captures) ; à mettre en cohérence avec l'audit en même temps.
