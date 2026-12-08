@@ -18,7 +18,7 @@ export function RegisterForm() {
 
   function onSubmit(event: FormEvent) {
     event.preventDefault();
-    void register({ displayName, email, password });
+    void register({ displayName, email, password, consent });
   }
 
   return (

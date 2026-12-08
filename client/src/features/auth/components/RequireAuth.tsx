@@ -12,6 +12,14 @@ export function RequireAuth() {
   );
 }
 
+/** Renvoie vers la page de consentement tant que la version courante n'est pas acceptée. */
+export function RequireConsent() {
+  const consentRequired = useAuthStore(
+    (state) => state.user?.consentRequired === true,
+  );
+  return consentRequired ? <Navigate to="/consentement" replace /> : <Outlet />;
+}
+
 /** Pages de connexion et d'inscription : renvoie à l'accueil si déjà connecté. */
 export function RedirectIfSignedIn() {
   const isSignedIn = useAuthStore((state) => state.accessToken !== null);

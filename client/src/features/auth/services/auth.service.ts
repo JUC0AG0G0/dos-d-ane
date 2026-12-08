@@ -14,4 +14,5 @@ export const authService = {
     http.post<LoginResponse>(AUTH_ROUTES.login, input),
   logout: () => http.post<void>(AUTH_ROUTES.logout),
   me: () => http.get<User>(AUTH_ROUTES.me),
+  acceptConsent: () => http.post<User>(AUTH_ROUTES.consent),
 };

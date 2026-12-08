@@ -6,4 +6,6 @@ export interface User {
   displayName: string;
   role: Role;
   createdAt: string;
+  /** La version courante de la politique n'est pas acceptée. */
+  consentRequired: boolean;
 }

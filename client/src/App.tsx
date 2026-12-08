@@ -9,7 +9,12 @@ import { AuthLayout } from '@/components/layouts/AuthLayout';
 import { CenteredLayout } from '@/components/layouts/CenteredLayout';
 import { LegalLayout } from '@/components/layouts/LegalLayout';
 import { Toaster } from '@/components/ui/sonner';
-import { RedirectIfSignedIn, RequireAdmin, RequireAuth } from '@/features/auth';
+import {
+  RedirectIfSignedIn,
+  RequireAdmin,
+  RequireAuth,
+  RequireConsent,
+} from '@/features/auth';
 
 function lazyPage<K extends string>(
   load: () => Promise<Record<K, ComponentType>>,
@@ -51,6 +56,10 @@ const AdvicePainPage = lazyPage(
   () => import('@/pages/AdvicePainPage'),
   'AdvicePainPage',
 );
+const ConsentPage = lazyPage(
+  () => import('@/pages/ConsentPage'),
+  'ConsentPage',
+);
 const HomePage = lazyPage(() => import('@/pages/HomePage'), 'HomePage');
 const LegalNoticePage = lazyPage(
   () => import('@/pages/LegalNoticePage'),
@@ -89,32 +98,44 @@ const router = createBrowserRouter([
     element: <RequireAuth />,
     children: [
       {
-        element: <AppLayout />,
+        element: <CenteredLayout />,
+        children: [{ path: '/consentement', element: <ConsentPage /> }],
+      },
+      {
+        element: <RequireConsent />,
         children: [
-          { path: '/', element: <HomePage /> },
-          { path: '/sessions', element: <SessionsPage /> },
-          { path: '/sessions/:id', element: <SessionPage /> },
-          { path: '/settings/:tab?', element: <SettingsPage /> },
           {
-            path: '/conseils',
-            element: <Navigate to="/conseils/installation" replace />,
-          },
-          {
-            path: '/conseils/installation',
-            element: <AdviceInstallationPage />,
-          },
-          { path: '/conseils/exercices', element: <AdviceExercisesPage /> },
-          { path: '/conseils/douleur', element: <AdvicePainPage /> },
-          {
-            element: <RequireAdmin />,
+            element: <AppLayout />,
             children: [
+              { path: '/', element: <HomePage /> },
+              { path: '/sessions', element: <SessionsPage /> },
+              { path: '/sessions/:id', element: <SessionPage /> },
+              { path: '/settings/:tab?', element: <SettingsPage /> },
               {
-                path: '/admin',
-                element: <Navigate to="/admin/utilisateurs" replace />,
+                path: '/conseils',
+                element: <Navigate to="/conseils/installation" replace />,
               },
-              { path: '/admin/utilisateurs', element: <AdminUsersPage /> },
-              { path: '/admin/conseils/:tab?', element: <AdminAdvicePage /> },
-              { path: '/admin/medias', element: <AdminMediaPage /> },
+              {
+                path: '/conseils/installation',
+                element: <AdviceInstallationPage />,
+              },
+              { path: '/conseils/exercices', element: <AdviceExercisesPage /> },
+              { path: '/conseils/douleur', element: <AdvicePainPage /> },
+              {
+                element: <RequireAdmin />,
+                children: [
+                  {
+                    path: '/admin',
+                    element: <Navigate to="/admin/utilisateurs" replace />,
+                  },
+                  { path: '/admin/utilisateurs', element: <AdminUsersPage /> },
+                  {
+                    path: '/admin/conseils/:tab?',
+                    element: <AdminAdvicePage />,
+                  },
+                  { path: '/admin/medias', element: <AdminMediaPage /> },
+                ],
+              },
             ],
           },
         ],
