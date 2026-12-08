@@ -742,7 +742,7 @@ Ce qu'on peut raisonnablement attendre : une cause plus souvent juste et une par
 
 **1. Dépendance.** scikit-learn (version figée) dans une nouvelle option `ia` de `pyproject.toml`, pour ne pas alourdir le reste ; sur le Pi : `pip install -e ".[pi,dev,ia]"`.
 
-**2. Script `outils/classifieur.py`**, lancé sur le Pi (les CSV y sont déjà, ils ne doivent pas être copiés sur GitHub ; l'entraînement prend quelques secondes) :
+**2. Script `outils/classifieur.py`**, lancé sur le Pi (les CSV y sont déjà, ils ne doivent pas être copiés sur GitHub ; l'entraînement prend quelques secondes). Plus tard, avec les sessions d'enregistrement, le même script tournera sur un PC avec l'export du site : [plan-enregistrement.md](plan-enregistrement.md) §6. Le cœur du script :
 
 ```python
 from sklearn.ensemble import RandomForestClassifier
@@ -777,7 +777,7 @@ On garde les règles par défaut et comme secours. La forêt donne une **probabi
 
 ### 9.6 Plus tard : des étiquettes en vraie vie
 
-Pour vérifier en conditions réelles, il faudra des étiquettes hors des postures jouées : un bouton **« alerte juste / fausse »** dans l'app (n'apprend que des moments où une alerte a sonné), une **question ponctuelle** « comment êtes-vous assis ? » 2 à 3 fois par jour (couvre aussi les postures ratées), ou l'**annotation par l'admin** sur le squelette (sans image, consigne « annoter les données »). Uniquement en **session d'annotation consentie** (points envoyés avec un identifiant pseudonyme, conservation limitée) ; en session normale, les points ne quittent pas le Pi ([audit](Audit_technique_final_Fil_Rouge_Master_UHA_4_0_v3.md) §7.2).
+Pour vérifier en conditions réelles, il faudra des étiquettes hors des postures jouées : un bouton **« alerte juste / fausse »** dans l'app (n'apprend que des moments où une alerte a sonné), une **question ponctuelle** « comment êtes-vous assis ? » 2 à 3 fois par jour (couvre aussi les postures ratées), ou l'**annotation par l'admin** sur le squelette (sans image, consigne « annoter les données »). Uniquement en **session d'annotation consentie** (points envoyés avec un identifiant pseudonyme, conservation limitée) ; en session normale, les points ne quittent pas le Pi ([audit](Audit_technique_final_Fil_Rouge_Master_UHA_4_0_v3.md) §7.2). Proposition détaillée (session d'enregistrement lancée depuis l'app, étiquette = consigne, vérification par l'admin) : [plan-enregistrement.md](plan-enregistrement.md).
 
 ---
 
