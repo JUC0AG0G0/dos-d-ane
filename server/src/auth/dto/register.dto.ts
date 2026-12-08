@@ -1,6 +1,12 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsEmail, IsString, MaxLength, MinLength } from 'class-validator';
+import {
+  Equals,
+  IsEmail,
+  IsString,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
 
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
@@ -33,4 +39,12 @@ export class RegisterDto {
   @MinLength(2, { message: 'Le nom affiché doit faire au moins 2 caractères' })
   @MaxLength(50)
   displayName: string;
+
+  @ApiProperty({
+    example: true,
+    description:
+      'Acceptation des conditions et de la politique de confidentialité (données de santé, art. 9 RGPD)',
+  })
+  @Equals(true, { message: 'Le consentement est obligatoire' })
+  consent: boolean;
 }

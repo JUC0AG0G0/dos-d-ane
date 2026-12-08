@@ -10,6 +10,10 @@ import { WsException } from '@nestjs/websockets';
 import type { Request, Response } from 'express';
 import type { WebSocket } from 'ws';
 import type { Role } from '../entities/index.js';
+import {
+  ALLOW_WITHOUT_CONSENT_KEY,
+  CONSENT_REQUIRED_CODE,
+} from '../consent/consent.js';
 import { AuthService } from './auth.service.js';
 import { DEVICE_ALLOWED_KEY, IS_PUBLIC_KEY, ROLES_KEY } from './decorators.js';
 
@@ -22,6 +26,8 @@ export interface AuthContext {
   sessionId: string;
   expiresAt: Date;
   kind: SessionKind;
+  /** Le propriétaire n'a pas accepté la version courante (aussi pour son Pi). */
+  consentRequired: boolean;
 }
 
 export type AuthenticatedRequest = Request & { auth?: AuthContext };
@@ -32,7 +38,8 @@ export type AuthenticatedSocket = WebSocket & { auth?: AuthContext };
 /**
  * Guard global : toute route exige un token valide, sauf celles marquées
  * @Public(). Vérifie ensuite le rôle si la route porte @Roles(...), et refuse
- * une session d'appareil (Pi) hors des routes marquées @DeviceAllowed().
+ * une session d'appareil (Pi) hors des routes marquées @DeviceAllowed(), et
+ * un compte sans consentement hors des routes @AllowWithoutConsent().
  * S'applique aussi aux messages WebSocket.
  */
 @Injectable()
@@ -72,6 +79,14 @@ export class AuthGuard implements CanActivate {
     if (!this.hasRole(auth, targets)) {
       throw new ForbiddenException('Rôle insuffisant');
     }
+    if (!this.consentOk(auth, targets)) {
+      throw new ForbiddenException({
+        statusCode: 403,
+        error: 'Forbidden',
+        code: CONSENT_REQUIRED_CODE,
+        message: 'Acceptez la politique de confidentialité pour continuer',
+      });
+    }
     return true;
   }
 
@@ -93,6 +108,9 @@ export class AuthGuard implements CanActivate {
     if (!this.hasRole(auth, targets)) {
       throw new WsException('Rôle insuffisant');
     }
+    if (!this.consentOk(auth, targets)) {
+      throw new WsException(CONSENT_REQUIRED_CODE);
+    }
     return true;
   }
 
@@ -103,6 +121,19 @@ export class AuthGuard implements CanActivate {
     return (
       auth.kind !== 'device' ||
       !!this.reflector.getAllAndOverride<boolean>(DEVICE_ALLOWED_KEY, targets)
+    );
+  }
+
+  private consentOk(
+    auth: AuthContext,
+    targets: ReturnType<ExecutionContext['getHandler']>[],
+  ): boolean {
+    return (
+      !auth.consentRequired ||
+      !!this.reflector.getAllAndOverride<boolean>(
+        ALLOW_WITHOUT_CONSENT_KEY,
+        targets,
+      )
     );
   }
 

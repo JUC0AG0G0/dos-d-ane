@@ -7,6 +7,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { Prisma } from '../generated/prisma/client.js';
+import { CONSENT_VERSION, consentRequired } from '../consent/consent.js';
 import { DeviceType, Role } from '../entities/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { AuthContext, SessionKind } from './auth.guard.js';
@@ -46,7 +47,20 @@ const userSelect = {
   displayName: true,
   role: true,
   createdAt: true,
+  consentedAt: true,
+  consentVersion: true,
 } satisfies Prisma.UserSelect;
+
+type UserRow = Prisma.UserGetPayload<{ select: typeof userSelect }>;
+
+const toUser = ({
+  consentedAt,
+  consentVersion,
+  ...user
+}: UserRow): UserDto => ({
+  ...user,
+  consentRequired: consentRequired({ consentedAt, consentVersion }),
+});
 
 @Injectable()
 export class AuthService {
@@ -79,15 +93,18 @@ export class AuthService {
     const displayName = dto.displayName.trim();
     await this.assertAvailable(email, displayName);
     try {
-      return await this.prisma.user.create({
+      const user = await this.prisma.user.create({
         data: {
           email,
           displayName,
           passwordHash: await hashPassword(dto.password),
           role: (await this.isFirstDevUser()) ? Role.admin : Role.user,
+          consentedAt: new Date(),
+          consentVersion: CONSENT_VERSION,
         },
         select: userSelect,
       });
+      return toUser(user);
     } catch (error) {
       // Inscription simultanée avec le même email ou nom : l'index unique
       // de la base tranche.
@@ -138,7 +155,7 @@ export class AuthService {
       throw new UnauthorizedException('Email ou mot de passe incorrect');
     }
     const { passwordHash: _, ...publicUser } = user;
-    return this.openSession(publicUser, dto.device, client);
+    return this.openSession(toUser(publicUser), dto.device, client);
   }
 
   /**
@@ -163,7 +180,7 @@ export class AuthService {
       throw new UnauthorizedException('Appareil ou clé invalide');
     }
     return this.openSession(
-      device.user,
+      toUser(device.user),
       { id: dto.deviceId, type: DeviceType.Raspberry },
       client,
       'device',
@@ -192,7 +209,9 @@ export class AuthService {
         revokedAt: true,
         lastUsedAt: true,
         kind: true,
-        user: { select: { role: true } },
+        user: {
+          select: { role: true, consentedAt: true, consentVersion: true },
+        },
       },
     });
     const now = new Date();
@@ -213,6 +232,7 @@ export class AuthService {
       sessionId: session.id,
       expiresAt,
       kind: session.kind as SessionKind,
+      consentRequired: consentRequired(session.user),
     };
   }
 
@@ -251,10 +271,11 @@ export class AuthService {
   }
 
   async me(auth: AuthContext): Promise<UserDto> {
-    return this.prisma.user.findUniqueOrThrow({
+    const user = await this.prisma.user.findUniqueOrThrow({
       where: { id: auth.userId },
       select: userSelect,
     });
+    return toUser(user);
   }
 
   /** Sessions de l'utilisateur, actives et passées, les plus récentes d'abord. */
