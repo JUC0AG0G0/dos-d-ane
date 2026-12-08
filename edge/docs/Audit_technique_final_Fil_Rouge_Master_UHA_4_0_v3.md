@@ -951,7 +951,7 @@ Les tests **T1–T7** de [solution-mvp.md](solution-mvp.md) §8 sont le plan du 
 | **E13** | Aucune image ne sort ni n'est écrite | **T6** | 0 image sur le réseau (tcpdump), 0 fichier image sur le Pi | ⬜ | corriger avant toute démo |
 | **E14** | La silhouette en direct est utilisable | — | délai Pi → écran < 1 s, mouvement fluide | ⬜ (après le MVP) | interpolation |
 | **E15** | La calibration individuelle améliore la détection | **T5** | F1 meilleur avec calibration | ❌ **réfutée** : F1 0,78 calibré, 0,85 mixte, contre 0,86 avec les seuils fixes (6 enregistrements) | ✅ appliqué : seuils absolus seuls |
-| **E16** *(itération 2)* | Un classifieur fait mieux que les règles | — | F1 supérieur aux règles, validation croisée par personne | ⬜ | garder les règles |
+| **E16** *(itération 2)* | Un classifieur fait mieux que les règles | — | F1 supérieur aux règles, validation croisée par personne | ❌ temps 1 (08/12/2026, 4 pers.) : forêt F1 0,75–0,78 contre 0,81 pour les règles (penché en avant), trop de fausses alertes ([entrainement-foret.md](entrainement-foret.md)) ; à refaire avec les volontaires de la session d'enregistrement | garder les règles (fait) |
 | **E17** *(itération 2)* | L'analyse photo est faisable sur le téléphone | — | inférence OK sur 2 téléphones | ⬜ | — |
 
 **Ordre :** les risques bloquants d'abord (E1, E2, E10 sur le Pi : fait en grande partie), puis la détection de profil (E3, E5, E6), les règles (E7, E8, E15), la cadence (E9), et enfin la chaîne complète (E11–E13).
@@ -1065,7 +1065,7 @@ Webcam USB de profil → Pi 4 (cadence adaptative 10 s / 2 s / 30 s) → MoveNet
 | 8 | Mobile : authentification, Démarrer / Terminer, état en direct, alertes, conseils | ⬜ |
 | 9 | Web : historique et admin | ⬜ |
 | 10 | Notification push ; silhouette en direct dans l'app | ⬜ |
-| 11 | Classifieur appris et comparaison avec les règles ; photo mobile frontale (itération 2) | ⬜ |
+| 11 | Classifieur appris et comparaison avec les règles ; photo mobile frontale (itération 2) | 🟡 classifieur : temps 1 fait (08/12/2026, règles gardées) |
 
 ### Documentation à tenir (exigée par le sujet)
 
