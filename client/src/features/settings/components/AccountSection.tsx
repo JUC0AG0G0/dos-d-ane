@@ -8,6 +8,7 @@ import {
 import { useAuthStore } from '@/store';
 import { formatDate } from '@/utils/format';
 import { DeleteAccountCard } from './DeleteAccountCard';
+import { ExportDataCard } from './ExportDataCard';
 
 const ROLE_LABELS = { user: 'Utilisateur', admin: 'Administrateur' };
 
@@ -40,6 +41,7 @@ export function AccountSection() {
           </dl>
         </CardContent>
       </Card>
+      <ExportDataCard />
       <DeleteAccountCard />
     </div>
   );
