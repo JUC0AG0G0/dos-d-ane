@@ -21,7 +21,8 @@ export function PrivacyPolicy() {
           <li>
             <strong>Compte</strong> : adresse email, nom affiché, mot de passe
             (jamais stocké en clair, seulement une empreinte calculée avec
-            scrypt), rôle, dates de création et de modification.
+            scrypt), rôle, dates de création et de modification, date et version
+            de la politique de confidentialité que vous avez acceptée.
           </li>
           <li>
             <strong>Appareils et connexions</strong> : nom et type de
@@ -38,11 +39,21 @@ export function PrivacyPolicy() {
             </strong>
             .
           </li>
+          <li>
+            <strong>Alertes et résumés du Raspberry Pi</strong> : calculés sur
+            le Pi, qui n'envoie ni image ni point du corps. Pour chaque alerte,
+            son type (tête en avant, tronc penché en avant ou en arrière, assis
+            trop longtemps), ses heures de début et de fin, les angles moyens de
+            la tête et du tronc et la part de chaque cause ; toutes les 5
+            minutes, un résumé : score de posture et temps passé en bonne,
+            moyenne ou mauvaise posture, image ignorée ou personne absente.
+          </li>
         </ul>
         <p>
-          Les points du corps peuvent révéler des informations sur votre santé
-          (troubles de la posture, gêne physique). Ils sont donc traités comme
-          des données de santé au sens de l'article 9 du RGPD.
+          Les points du corps, les alertes et les résumés peuvent révéler des
+          informations sur votre santé (troubles de la posture, gêne physique).
+          Ils sont donc traités comme des données de santé au sens de l'article
+          9 du RGPD.
         </p>
       </LegalSection>
 
@@ -60,20 +71,30 @@ export function PrivacyPolicy() {
           </li>
           <li>
             Analyser votre posture et vous proposer des conseils et des
-            exercices : votre consentement explicite (art. 6.1.a et 9.2.a), que
-            vous pouvez retirer à tout moment en coupant la capture ou en nous
-            contactant.
+            exercices : votre consentement explicite (art. 6.1.a et 9.2.a).
           </li>
           <li>
             Gérer les comptes (attribuer ou retirer le rôle d'administrateur) :
             intérêt légitime à administrer le service (art. 6.1.f).
           </li>
           <li>
-            Repérer les problèmes de posture les plus fréquents pour améliorer
-            les exercices : statistiques agrégées et anonymisées, sans accès aux
-            données individuelles.
+            Repérer les problèmes de posture les plus fréquents et entraîner les
+            modèles d'analyse pour améliorer les exercices : statistiques
+            agrégées et données anonymisées, sans lien avec votre compte.
           </li>
         </ul>
+        <p>
+          <strong>
+            Le consentement est obligatoire pour utiliser Dos d'âne
+          </strong>{' '}
+          : l'application n'a pas d'autre usage que l'analyse de votre posture.
+          Il est demandé à l'inscription et enregistré avec sa date et la
+          version de cette politique. Si la politique change de façon
+          importante, une nouvelle version vous est présentée à la connexion :
+          tant que vous ne l'avez pas acceptée, vous pouvez seulement vous
+          déconnecter, exporter vos données ou supprimer votre compte. Vous
+          retirez votre consentement en supprimant votre compte.
+        </p>
         <p>
           Les conseils sont générés automatiquement à partir de vos points du
           corps. Ils n'ont aucun effet juridique et ne vous engagent à rien.
@@ -108,15 +129,20 @@ export function PrivacyPolicy() {
             jusqu'au 1er aout 2027
           </li>
           <li>
-            Données de posture (sessions, pauses et captures) : conservées tant
-            que le compte existe, supprimées avec lui ou avec l'appareil, au
-            plus tard le 1er aout 2027. Vous pouvez supprimer une session et ses
-            captures à tout moment depuis sa page.
+            Données de posture (sessions, pauses, captures, alertes et résumés)
+            : conservées tant que le compte existe, au plus tard le 1er aout
+            2027. Vous pouvez supprimer une session et ses données à tout moment
+            depuis sa page.
           </li>
         </ul>
         <p>
-          Supprimer votre compte supprime aussi vos appareils, vos sessions et
-          toutes vos données de posture.
+          Supprimer votre compte supprime votre email, votre nom affiché, votre
+          mot de passe, vos appareils et l'historique de vos connexions. Vos
+          données de posture sont conservées de façon anonyme, détachées de
+          votre compte et de vos appareils (seul le type d'appareil est gardé,
+          par exemple « Raspberry Pi »), pour entraîner et améliorer les
+          modèles, au plus tard jusqu'au 1er aout 2027. Pour qu'elles soient
+          supprimées elles aussi, supprimez vos sessions avant votre compte.
         </p>
       </LegalSection>
 
@@ -160,9 +186,11 @@ export function PrivacyPolicy() {
           après votre décès.
         </p>
         <p>
-          Dans l'application, vous pouvez déjà voir et déconnecter vos appareils
-          (Paramètres, Appareils connectés). Pour tout autre demande, écrivez à
-          uha40@uha.fr . Nous répondons dans un délai d'un mois.
+          Dans l'application, vous pouvez voir et déconnecter vos appareils
+          (Paramètres, Appareils connectés), et dans Paramètres, Compte,
+          télécharger toutes vos données dans un fichier JSON (accès et
+          portabilité) ou supprimer votre compte. Pour toute autre demande,
+          écrivez à uha40@uha.fr . Nous répondons dans un délai d'un mois.
         </p>
         <p>
           Si vous estimez que vos droits ne sont pas respectés, vous pouvez

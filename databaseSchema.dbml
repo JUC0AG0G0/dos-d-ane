@@ -33,6 +33,8 @@ Table users {
   displayName string [not null, note: 'Unique sans tenir compte de la casse']
   passwordHash string [not null]
   role Role [not null, default: 'user']
+  consentedAt timestamptz [note: 'Acceptation de la politique ; null : consentement à donner']
+  consentVersion string [note: 'Version acceptée (CONSENT_VERSION) ; null ssi consentedAt null']
   createdAt timestamptz [not null, default: `now()`]
   updatedAt timestamptz [not null, default: `now()`]
 
@@ -92,7 +94,7 @@ Table authSessions {
 
 Table analysisSessions {
   id uuidv7 [pk, default: `uuidv7()`]
-  userId uuidv7 [not null]
+  userId uuidv7 [note: 'null : compte supprimé, session gardée anonyme']
   startedAt timestamptz [note: 'null : en préparation ; endedAt null : en cours (en pause si une pause est ouverte) ; sinon terminée']
   endedAt timestamptz
   createdAt timestamptz [not null, default: `now()`]
@@ -119,7 +121,8 @@ Table analysisSessionPauses {
 Table deviceSessions {
   id uuidv7 [pk, default: `uuidv7()`]
   analysisSessionId uuidv7 [not null]
-  deviceId uuidv7 [not null]
+  deviceId uuidv7 [note: 'null : compte supprimé, participation gardée anonyme']
+  deviceType string [note: 'Type de l’appareil, copié à la création (gardé après suppression du compte)']
   startedAt timestamptz [not null, note: 'Ajout à la session']
   endedAt timestamptz
   createdAt timestamptz [not null, default: `now()`]
@@ -298,10 +301,10 @@ Ref: devices.userId > users.id [delete: cascade]
 Ref: devicePairings.deviceId - devices.id [delete: cascade]
 Ref: authSessions.userId > users.id [delete: cascade]
 Ref: authSessions.deviceId > devices.id [delete: cascade]
-Ref: analysisSessions.userId > users.id [delete: cascade]
+Ref: analysisSessions.userId > users.id [delete: set null]
 Ref: analysisSessionPauses.analysisSessionId > analysisSessions.id [delete: cascade]
 Ref: deviceSessions.analysisSessionId > analysisSessions.id [delete: cascade]
-Ref: deviceSessions.deviceId > devices.id [delete: cascade]
+Ref: deviceSessions.deviceId > devices.id [delete: set null]
 Ref: captures.deviceSessionId > deviceSessions.id [delete: cascade]
 Ref: keypoints.captureId > captures.id [delete: cascade]
 Ref: postureEvents.deviceSessionId > deviceSessions.id [delete: cascade]
