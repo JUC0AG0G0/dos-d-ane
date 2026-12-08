@@ -110,7 +110,7 @@ Le volontaire n'attend pas l'admin : son enregistrement est fini dès qu'il appu
 
 | Temps | Où | Données | Quand |
 |---|---|---|---|
-| 1 | **sur le Pi** | les CSV d'`enregistrer.py` déjà dans `edge/resultats/` (P01–P04, et les volontaires enregistrés au terminal d'ici là) | dès maintenant ([algo-posture.md](algo-posture.md) §9.5) |
+| 1 ✅ | **sur le Pi** | les CSV d'`enregistrer.py` déjà dans `edge/resultats/` (P01–P04) | fait le 08/12/2026 : 4 personnes ne suffisent pas, règles gardées ([entrainement-foret.md](entrainement-foret.md)) |
 | 2 | **sur un PC** | l'export du site + les CSV du terminal, copiés du Pi par `scp` dans `edge/resultats/` (jamais commité) | une fois les sessions d'enregistrement en place (R6) |
 
 - Le **même script** (`outils/classifieur.py`) lit les deux sources : l'export a les mêmes colonnes que les CSV du terminal.
@@ -120,7 +120,7 @@ Le volontaire n'attend pas l'admin : son enregistrement est fini dès qu'il appu
 
 ## 7. Étapes
 
-En parallèle, dès maintenant : forêt sur les CSV du Pi (temps 1) et nouveaux volontaires au terminal, pour viser 10 personnes.
+Temps 1 fait le 08/12/2026 : la forêt entraînée sur les 4 volontaires du terminal ne bat pas les règles ([entrainement-foret.md](entrainement-foret.md)). Plus d'enregistrement au terminal (décision du 08/12/2026) : les nouveaux volontaires passent par la session d'enregistrement ci-dessous, pour viser au moins 10 personnes, puis on réentraîne (R6).
 
 | Étape | Où | Contenu | Fini quand |
 |---|---|---|---|
