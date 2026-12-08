@@ -16,6 +16,12 @@ export class UserDto {
 
   @ApiProperty()
   createdAt: Date;
+
+  @ApiProperty({
+    description:
+      'La version courante de la politique n’est pas acceptée : POST /auth/consent',
+  })
+  consentRequired: boolean;
 }
 
 export class LoginResponseDto {

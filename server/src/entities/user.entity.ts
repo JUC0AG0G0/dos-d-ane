@@ -7,4 +7,6 @@ export class User extends TimestampedEntity implements UserRow {
   displayName: string;
   passwordHash: string;
   role: Role;
+  consentedAt: Date | null;
+  consentVersion: string | null;
 }

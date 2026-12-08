@@ -16,6 +16,20 @@ export class ApiError extends Error {
 
 type Method = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
 
+/** 401 : session locale vidée ; 403 CONSENT_REQUIRED : page de consentement. */
+function onAuthError(status: number, body: unknown, token: string | null) {
+  if (!token) return;
+  const auth = useAuthStore.getState();
+  if (status === 401) auth.signOut();
+  if (
+    status === 403 &&
+    (body as { code?: unknown } | null)?.code === 'CONSENT_REQUIRED' &&
+    auth.user
+  ) {
+    auth.setUser({ ...auth.user, consentRequired: true });
+  }
+}
+
 /**
  * Appelle l'API et renvoie son JSON (undefined pour une réponse vide).
  * Ajoute le jeton de session ; un 401 vide la session locale.
@@ -38,7 +52,7 @@ export async function request<T>(
   const text = await response.text();
   const data: unknown = text ? JSON.parse(text) : undefined;
   if (!response.ok) {
-    if (response.status === 401 && token) useAuthStore.getState().signOut();
+    onAuthError(response.status, data, token);
     throw new ApiError(response.status, data);
   }
   return data as T;
@@ -72,7 +86,6 @@ async function send<T>(
     body,
   });
   if (!response.ok) {
-    if (response.status === 401 && token) useAuthStore.getState().signOut();
     const text = await response.text().catch(() => '');
     let data: unknown;
     try {
@@ -80,6 +93,7 @@ async function send<T>(
     } catch {
       data = undefined;
     }
+    onAuthError(response.status, data, token);
     throw new ApiError(response.status, data);
   }
   return read(response);

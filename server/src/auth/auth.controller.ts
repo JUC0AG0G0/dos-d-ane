@@ -24,6 +24,7 @@ import {
 } from '@nestjs/swagger';
 import type { AuthContext } from './auth.guard.js';
 import type { Request } from 'express';
+import { AllowWithoutConsent } from '../consent/consent.js';
 import { AuthService } from './auth.service.js';
 import { readClientInfo } from './client-info.js';
 import { CurrentAuth, Public } from './decorators.js';
@@ -98,6 +99,7 @@ export class AuthController {
   }
 
   @ApiBearerAuth()
+  @AllowWithoutConsent()
   @Get('me')
   @ApiOperation({ summary: 'Utilisateur connecté' })
   @ApiOkResponse({ type: UserDto })
@@ -107,6 +109,7 @@ export class AuthController {
   }
 
   @ApiBearerAuth()
+  @AllowWithoutConsent()
   @Post('logout')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Déconnecte la session en cours' })

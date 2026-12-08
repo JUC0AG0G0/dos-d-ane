@@ -30,6 +30,8 @@ enum Role {
 /// email (stocké en minuscules) et displayName sont uniques. displayName l'est
 /// sans tenir compte de la casse : index sur lower("displayName") ajouté à la
 /// main dans la migration.
+/// consentedAt et consentVersion : dernière version de la politique acceptée
+/// (CONSENT_VERSION) ; renseignés ensemble ou pas du tout (CHECK).
 model User {
   id               String            @id @default(dbgenerated("uuidv7()")) @db.Uuid
   email            String            @unique
@@ -40,6 +42,8 @@ model User {
   authSessions     AuthSession[]
   analysisSessions AnalysisSession[]
   uploadedMedia    Media[]
+  consentedAt      DateTime?         @db.Timestamptz(3)
+  consentVersion   String?
   createdAt        DateTime          @default(now()) @db.Timestamptz(3)
   updatedAt        DateTime          @default(now()) @updatedAt @db.Timestamptz(3)
 

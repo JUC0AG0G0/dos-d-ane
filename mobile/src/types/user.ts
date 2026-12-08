@@ -8,4 +8,5 @@ export interface User {
   displayName: string;
   role: Role;
   createdAt: string;
+  consentRequired: boolean;
 }
