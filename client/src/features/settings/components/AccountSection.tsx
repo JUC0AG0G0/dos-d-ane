@@ -7,6 +7,7 @@ import {
 } from '@/components/ui/card';
 import { useAuthStore } from '@/store';
 import { formatDate } from '@/utils/format';
+import { DeleteAccountCard } from './DeleteAccountCard';
 
 const ROLE_LABELS = { user: 'Utilisateur', admin: 'Administrateur' };
 
@@ -22,21 +23,24 @@ export function AccountSection() {
   ];
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Compte</CardTitle>
-        <CardDescription>Les informations de ton compte.</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <dl className="divide-y">
-          {rows.map(({ label, value }) => (
-            <div key={label} className="grid gap-1 py-3 sm:grid-cols-3">
-              <dt className="text-sm text-muted-foreground">{label}</dt>
-              <dd className="text-sm font-medium sm:col-span-2">{value}</dd>
-            </div>
-          ))}
-        </dl>
-      </CardContent>
-    </Card>
+    <div className="grid gap-6">
+      <Card>
+        <CardHeader>
+          <CardTitle>Compte</CardTitle>
+          <CardDescription>Les informations de ton compte.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <dl className="divide-y">
+            {rows.map(({ label, value }) => (
+              <div key={label} className="grid gap-1 py-3 sm:grid-cols-3">
+                <dt className="text-sm text-muted-foreground">{label}</dt>
+                <dd className="text-sm font-medium sm:col-span-2">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </CardContent>
+      </Card>
+      <DeleteAccountCard />
+    </div>
   );
 }
