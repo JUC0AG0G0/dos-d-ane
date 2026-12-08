@@ -136,6 +136,6 @@ En parallèle, dès maintenant : forêt sur les CSV du Pi (temps 1) et nouveaux 
 
 - ✅ **Le principe** (08/12/2026) : des points du corps sur le serveur, mais seulement en session d'enregistrement, avec accord ; l'audit §12 est mis à jour.
 - ✅ **La durée de conservation** (08/12/2026) : 6 mois, puis suppression.
-- 🔜 **Le pseudonyme** : créé par le serveur au premier enregistrement d'un compte (proposition), ou tapé.
-- 🔜 **L'écran de l'app** (R4) : avec Eron.
+- ✅ **Le pseudonyme** (08/12/2026) : créé par le serveur au premier enregistrement d'un compte, jamais tapé.
+- ✅ **L'écran de l'app** (R4) : fait par Artem, comme le reste de la chaîne (serveur, Pi, site).
 - 🔜 Au passage : les sessions du **téléphone** envoient déjà des points au serveur (captures) ; à mettre en cohérence avec l'audit en même temps.
