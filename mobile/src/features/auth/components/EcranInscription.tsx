@@ -83,7 +83,7 @@ export function EcranInscription() {
 
       <BoutonPrincipal
         texte={pending ? 'Création…' : 'Créer mon compte'}
-        onPress={() => void register({ displayName: displayName.trim(), email, password })}
+        onPress={() => void register({ displayName: displayName.trim(), email, password, consent })}
         desactive={!valide}
         enCours={pending}
       />
