@@ -24,4 +24,5 @@ export const settingsService = {
   /** Les données de posture restent, détachées du compte. */
   deleteAccount: (password: string) =>
     request<void>('DELETE', SETTINGS_ROUTES.account, { password }),
+  exportData: () => http.blob(SETTINGS_ROUTES.accountExport),
 };
