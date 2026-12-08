@@ -5,4 +5,6 @@ export const SETTINGS_ROUTES = {
   devices: '/devices',
   deviceKey: (id: string) => `/devices/${encodeURIComponent(id)}/key`,
   pairingClaim: '/devices/pairing/claim',
+  account: '/users/me',
+  accountExport: '/users/me/export',
 } as const;

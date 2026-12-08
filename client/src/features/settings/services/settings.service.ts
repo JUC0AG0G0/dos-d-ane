@@ -1,4 +1,4 @@
-import { http } from '@/services';
+import { http, request } from '@/services';
 import type {
   Session,
   SessionDevice,
@@ -21,4 +21,8 @@ export const settingsService = {
   /** Le Pi est coupé tout de suite et attend d'être ajouté de nouveau avec son code. */
   revokeDeviceKey: (id: string) =>
     http.delete<void>(SETTINGS_ROUTES.deviceKey(id)),
+  /** Les données de posture restent, détachées du compte. */
+  deleteAccount: (password: string) =>
+    request<void>('DELETE', SETTINGS_ROUTES.account, { password }),
+  exportData: () => http.blob(SETTINGS_ROUTES.accountExport),
 };

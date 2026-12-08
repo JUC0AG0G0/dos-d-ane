@@ -6,7 +6,8 @@ export class AnalysisSession
   extends TimestampedEntity
   implements AnalysisSessionRow
 {
-  userId: string;
+  /** null : compte supprimé, session gardée anonyme. */
+  userId: string | null;
   startedAt: Date | null;
   endedAt: Date | null;
 }

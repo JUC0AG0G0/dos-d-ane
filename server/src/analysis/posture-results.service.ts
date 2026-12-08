@@ -8,6 +8,7 @@ import type { AuthContext } from '../auth/auth.guard.js';
 import { AuthService } from '../auth/auth.service.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { attached } from './attached.js';
 import { LiveStates } from './live-states.js';
 import type {
   CreatePostureEventDto,
@@ -28,7 +29,7 @@ type SummaryRow = Prisma.PostureSummaryGetPayload<{
 const toEvent = ({ deviceSession, ...e }: EventRow): PostureEventDto => ({
   id: e.id,
   clientId: e.clientId,
-  deviceId: deviceSession.deviceId,
+  deviceId: attached(deviceSession.deviceId),
   type: e.type,
   startedAt: e.startedAt,
   endedAt: e.endedAt,
@@ -43,7 +44,7 @@ const toEvent = ({ deviceSession, ...e }: EventRow): PostureEventDto => ({
 const toSummary = ({ deviceSession, ...s }: SummaryRow): PostureSummaryDto => ({
   id: s.id,
   clientId: s.clientId,
-  deviceId: deviceSession.deviceId,
+  deviceId: attached(deviceSession.deviceId),
   periodStart: s.periodStart,
   periodEnd: s.periodEnd,
   score: s.score,
