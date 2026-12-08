@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { AccountDeletionModule } from './account-deletion/account-deletion.module.js';
 import { AdviceModule } from './advice/advice.module.js';
 import { AnalysisModule } from './analysis/analysis.module.js';
 import { AuthModule } from './auth/auth.module.js';
@@ -25,6 +26,7 @@ import { UsersModule } from './users/users.module.js';
     AnalysisModule,
     AdviceModule,
     DevicesModule,
+    AccountDeletionModule,
   ],
   controllers: [HealthController],
 })

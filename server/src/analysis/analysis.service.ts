@@ -17,6 +17,7 @@ import type { AuthContext } from '../auth/auth.guard.js';
 import { DeviceType } from '../entities/index.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { attached } from './attached.js';
 import { DeviceConnections } from './device-connections.js';
 import { isFinal, type LiveMessage, LiveStates } from './live-states.js';
 import type {
@@ -54,7 +55,7 @@ type CaptureRow = {
   capturedAt: Date;
   imageWidth: number;
   imageHeight: number;
-  deviceSession: { analysisSessionId: string; deviceId: string };
+  deviceSession: { analysisSessionId: string; deviceId: string | null };
   keypoints: CaptureDto['keypoints'];
 };
 
@@ -69,7 +70,7 @@ type SessionDates = {
 const toCapture = ({ deviceSession, ...capture }: CaptureRow): CaptureDto => ({
   id: capture.id,
   analysisSessionId: deviceSession.analysisSessionId,
-  deviceId: deviceSession.deviceId,
+  deviceId: attached(deviceSession.deviceId),
   capturedAt: capture.capturedAt,
   imageWidth: capture.imageWidth,
   imageHeight: capture.imageHeight,
@@ -153,7 +154,9 @@ type SessionRow = Prisma.AnalysisSessionGetPayload<{
 /** Capture la plus récente de la session, tous appareils confondus. */
 const lastCaptureOf = (session: SessionRow) =>
   session.deviceSessions
-    .flatMap((ds) => ds.captures.map((c) => ({ ...c, deviceId: ds.device.id })))
+    .flatMap((ds) =>
+      ds.captures.map((c) => ({ ...c, deviceId: attached(ds.device).id })),
+    )
     .reduce<{ id: string; deviceId: string; capturedAt: Date } | null>(
       (last, c) => (!last || c.capturedAt > last.capturedAt ? c : last),
       null,
@@ -203,7 +206,7 @@ const toSummary = (session: SessionRow): AnalysisSessionSummaryDto => ({
   deviceCount: session.deviceSessions.length,
   lastCaptureAt: lastCaptureOf(session)?.capturedAt ?? null,
   devices: session.deviceSessions.map((ds) => ({
-    ...ds.device,
+    ...attached(ds.device),
     captureCount: ds._count.captures,
     alertCount: ds._count.postureEvents,
     leftAt: ds.endedAt,
@@ -287,27 +290,30 @@ export class AnalysisService {
     auth: AuthContext,
     dto: StartAnalysisSessionDto,
   ): Promise<AnalysisSessionDetailDto> {
-    let deviceIds = dto.deviceIds;
-    if (deviceIds) {
-      for (const deviceId of deviceIds) {
+    const devices: { deviceId: string; deviceType: string }[] = [];
+    if (dto.deviceIds) {
+      for (const deviceId of dto.deviceIds) {
         const device = await this.captureDevice(auth.userId, deviceId);
         this.assertOnline(deviceId, device.type);
+        devices.push({ deviceId, deviceType: device.type });
       }
     } else {
       // Par défaut, l'appareil qui fait la requête, s'il peut capturer.
       const deviceId = await this.requestDeviceId(auth);
       const device = await this.prisma.device.findUniqueOrThrow({
         where: { id: deviceId },
-        select: { captureEligible: true },
+        select: { captureEligible: true, type: true },
       });
-      deviceIds = device.captureEligible ? [deviceId] : [];
+      if (device.captureEligible) {
+        devices.push({ deviceId, deviceType: device.type });
+      }
     }
     const now = new Date();
     const session = await this.prisma.analysisSession.create({
       data: {
         userId: auth.userId,
         deviceSessions: {
-          create: deviceIds.map((deviceId) => ({ deviceId, startedAt: now })),
+          create: devices.map((d) => ({ ...d, startedAt: now })),
         },
       },
       select: { id: true },
@@ -347,7 +353,7 @@ export class AnalysisService {
     return {
       ...toSummary(session),
       devices: session.deviceSessions.map((ds) => ({
-        ...ds.device,
+        ...attached(ds.device),
         joinedAt: ds.startedAt,
         leftAt: ds.endedAt,
         captureCount: ds._count.captures,
@@ -458,7 +464,7 @@ export class AnalysisService {
     });
     const items = rows.slice(0, limit).map((c) => ({
       id: c.id,
-      deviceId: c.deviceSession.deviceId,
+      deviceId: attached(c.deviceSession.deviceId),
       capturedAt: c.capturedAt,
       keypointCount: c._count.keypoints,
     }));
@@ -686,7 +692,12 @@ export class AnalysisService {
           });
         } else {
           await tx.deviceSession.create({
-            data: { analysisSessionId: id, deviceId, startedAt: new Date() },
+            data: {
+              analysisSessionId: id,
+              deviceId,
+              deviceType: device.type,
+              startedAt: new Date(),
+            },
           });
         }
       });
@@ -767,7 +778,7 @@ export class AnalysisService {
     dto: CreateCaptureDto,
   ): Promise<CaptureDto> {
     const deviceId = dto.deviceId ?? (await this.requestDeviceId(auth));
-    await this.captureDevice(auth.userId, deviceId);
+    const device = await this.captureDevice(auth.userId, deviceId);
     // Un appareil dont la session est en pause n'envoie rien, même seul.
     const paused = await this.prisma.deviceSession.count({
       where: {
@@ -789,6 +800,7 @@ export class AnalysisService {
         deviceSessions: {
           create: {
             deviceId,
+            deviceType: device.type,
             startedAt: at,
             endedAt: at,
             captures: { create: data },
@@ -954,7 +966,7 @@ export class AnalysisService {
       where: { analysisSessionId: id, endedAt: null },
       select: { deviceId: true },
     });
-    return deviceSessions.map((ds) => ds.deviceId);
+    return deviceSessions.map((ds) => attached(ds.deviceId));
   }
 
   /** Prévient les Pi connectés ; les autres se mettront à jour à leur connexion (`ready`). */

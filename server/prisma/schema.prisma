@@ -131,10 +131,12 @@ model AuthSession {
 /// Session d'analyse générale d'un utilisateur, sur un ou plusieurs appareils.
 /// État déduit des dates : en préparation (startedAt null), en cours (endedAt
 /// null), en pause (une pause ouverte) puis terminée.
+/// userId null : compte supprimé, la session est gardée anonyme pour
+/// l'entraînement des modèles et n'apparaît plus nulle part.
 model AnalysisSession {
   id             String                 @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  userId         String                 @db.Uuid
-  user           User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId         String?                @db.Uuid
+  user           User?                  @relation(fields: [userId], references: [id], onDelete: SetNull)
   startedAt      DateTime?              @db.Timestamptz(3)
   endedAt        DateTime?              @db.Timestamptz(3)
   deviceSessions DeviceSession[]
@@ -167,15 +169,16 @@ model AnalysisSessionPause {
 /// endedAt null : l'appareil est dans une session en préparation ou lancée.
 /// Il peut être dans plusieurs sessions en préparation, mais dans une seule
 /// session lancée : vérifié par AnalysisService au lancement et à l'ajout.
-/// Supprimer un appareil supprime ses sessions et leurs captures. Un Restrict
-/// bloquerait la suppression d'un utilisateur (droit à l'effacement), car
-/// PostgreSQL supprime ses appareils avant ses sessions d'analyse.
+/// deviceId null : compte supprimé, la participation et ses données sont
+/// gardées anonymes ; deviceType (copié de l'appareil à la création) reste
+/// pour l'entraînement.
 model DeviceSession {
   id                String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
   analysisSessionId String           @db.Uuid
   analysisSession   AnalysisSession  @relation(fields: [analysisSessionId], references: [id], onDelete: Cascade)
-  deviceId          String           @db.Uuid
-  device            Device           @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  deviceId          String?          @db.Uuid
+  device            Device?          @relation(fields: [deviceId], references: [id], onDelete: SetNull)
+  deviceType        String?
   startedAt         DateTime         @db.Timestamptz(3)
   endedAt           DateTime?        @db.Timestamptz(3)
   captures          Capture[]
