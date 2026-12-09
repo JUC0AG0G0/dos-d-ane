@@ -13,8 +13,10 @@ Légende : ✅ en place · 🔜 prévu (étape de la branche `feat/envoi-serveur
 | État en direct, alertes, statut de la session ✅ | serveur → app, site | SSE `GET …/live` (§5) | non : relayés, rien de plus n'est stocké |
 | `heartbeat` 🔜 | Pi → serveur | WebSocket | non |
 | Événements (alertes), résumés ✅ | Pi → serveur | HTTPS POST (§4) | oui |
+| Étape d'un enregistrement `recording:step`, fin `recording:end` 🔜 | Pi → serveur → app | WebSocket puis SSE (§9) | non : dernière étape gardée en mémoire |
+| Points du corps d'un enregistrement 🔜 | Pi → serveur | HTTPS POST (§9) | oui, 6 mois |
 
-**Ne sort jamais du Pi** : image, pixels, vidéo, **points du corps (keypoints)**, nom ou email de la personne.
+**Ne sort jamais du Pi** : image, pixels, vidéo, nom ou email de la personne. Les **points du corps (keypoints)** non plus, **sauf en session d'enregistrement**, avec l'accord du volontaire (§9).
 
 ## 2. Connexion WebSocket ✅
 
@@ -101,6 +103,7 @@ Erreur renvoyée par le serveur : `{ "event": "exception", "data": { "status": "
 | `session:stop` | serveur → Pi | `{ "sessionId": "<uuid>" }` | ✅ |
 | `state` | Pi → serveur | voir ci-dessous | ✅ |
 | `heartbeat` | Pi → serveur | température, version, état de la caméra | 🔜 |
+| `recording:step`, `recording:end` | Pi → serveur | étape en cours, fin du programme (seulement en enregistrement : §9) | 🔜 |
 
 ### Sessions : la base fait foi
 
@@ -261,5 +264,79 @@ npx wscat -c ws://localhost:3000/api/devices/ws -H "Authorization: Bearer <acces
 # flux en direct d'une session (jeton d'un compte : POST /api/auth/login) ; -N : afficher sans attendre
 curl -N -H "Authorization: Bearer <accessToken>" http://localhost:3000/api/analysis-sessions/<id>/live
 ```
+
+## 9. Session d'enregistrement 🔜
+
+Session à part, pour récolter des données étiquetées (pourquoi et déroulé : [plan-enregistrement.md](plan-enregistrement.md)). Le Pi déroule le programme d'`enregistrer.py` sans fenêtre et envoie les points de chaque image avec la consigne en cours ; l'app n'affiche que la consigne. **Pas d'analyse de posture** : ni `state`, ni alertes, ni résumés.
+
+### Démarrer
+
+`POST /api/analysis-sessions` avec :
+
+```json
+{ "deviceIds": ["<uuid du Pi>"], "kind": "recording", "recordingConsent": true }
+```
+
+- `kind` : `normal` (par défaut) ou `recording`.
+- `400` sans `recordingConsent: true`, ou si `deviceIds` n'est pas **un seul** Raspberry Pi du compte.
+- Le serveur note l'heure de l'accord et donne au compte un **pseudonyme** (`P05`, `P06`…) à son premier enregistrement ; il est recopié sur la session, pour rester si le compte est supprimé.
+- Puis `POST …/:id/start`, comme une session normale.
+- `409` sur `pause` et sur l'ajout d'un appareil (`POST …/:id/devices`) : un enregistrement dure 5 min, d'un seul tenant. `stop` reste possible (la personne abandonne) : ce qui est déjà reçu est gardé.
+
+### Ce que reçoit le Pi
+
+`session:start` et `ready` portent en plus le type :
+
+```json
+{ "event": "session:start", "data": { "sessionId": "<uuid>", "kind": "recording" } }
+```
+
+- `session:start` d'un enregistrement : le Pi lance le programme depuis le début.
+- `ready` avec un enregistrement que le Pi ne déroule pas (il a redémarré pendant l'enregistrement) : il ne le reprend pas (les étapes seraient faussées), il envoie `recording:end` et la personne recommence.
+- `ready` avec l'enregistrement qu'il déroule déjà (simple reconnexion) : il continue.
+
+### Les points (HTTPS POST)
+
+`POST /api/analysis-sessions/:id/captures`, par la file d'envoi (§4), une capture par image (3 par seconde) :
+
+```json
+{ "clientId": "cap_20261209143000_0001", "capturedAt": "2026-12-09T13:30:12.345Z",
+  "imageWidth": 640, "imageHeight": 480, "label": "TRANSITION", "side": "left",
+  "step": { "index": 3, "label": "FORWARD_HEAD" },
+  "keypoints": [ { "bodyPart": "nose", "x": 412, "y": 133, "confidence": 0.81 }, … ] }
+```
+
+| Champ | Valeurs |
+|---|---|
+| `clientId` | `cap_<début du programme, AAAAMMJJHHMMSS>_0001`, comme `evt_…` (§4) |
+| `label` | étiquette de l'image : `CALIBRATION`, `GOOD`, `FORWARD_HEAD`, `TRUNK_FORWARD`, `TRUNK_BACKWARD`, `NECK_FLEXION`, ou `TRANSITION` (5 premières secondes d'une étape) |
+| `side` | côté vu : `left`, `right`, `null` si douteux |
+| `step` | étape du programme : `index` à partir de 1, `label` sa consigne (jamais `TRANSITION`) ; le serveur crée l'étape à sa première capture |
+| `keypoints` | les 17 points **bruts** de MoveNet (pixels arrondis, confiance réelle), même peu sûrs : les angles sont recalculés à l'entraînement |
+
+- **Un Pi qui envoie des points dans une session normale reçoit `403`** : la règle « pas de points hors enregistrement » est vérifiée des deux côtés.
+- **Idempotent**, comme §4 : même `clientId` → `201` avec la capture déjà enregistrée.
+- **Accepté aussi après la fin de l'enregistrement** : la file d'envoi peut avoir du retard sur le programme (coupure réseau).
+- Les captures du téléphone ne changent pas (sans `clientId`, `label`, `side`, `step`).
+
+### Étape en cours (WebSocket puis SSE)
+
+À chaque nouvelle étape, le Pi envoie :
+
+```json
+{ "event": "recording:step", "data": { "sessionId": "<uuid>", "index": 3, "total": 10,
+  "label": "FORWARD_HEAD", "instruction": "Avancez la tête vers l'écran, sans bouger le dos",
+  "endsAt": "2026-12-09T13:30:42Z", "next": "Revenez à votre posture normale et continuez à travailler" } }
+```
+
+`next` vaut `null` à la dernière étape. À la fin du programme : `{ "event": "recording:end", "data": { "sessionId": "<uuid>" } }` → le serveur arrête la session (`session:stop` au Pi, `status: ended` dans le flux).
+
+Le serveur garde la dernière étape en mémoire (comme `state`) et la relaie dans le flux `/live` (§5) :
+
+| `event` | Quand | `data` |
+|---|---|---|
+| `step` | à l'ouverture (étape en cours, s'il y en a une), puis à chaque `recording:step` | les champs de `recording:step`, plus `deviceId` |
+
+L'app calcule le compte à rebours avec `endsAt`, et affiche `next` 5 s avant la fin (`ANNONCE` d'`enregistrer.py`). Un seul message par étape (une dizaine par enregistrement) : la limite d'un message par 0,5 s ne gêne pas.
 
 Code : côté Pi [`edge/posture/serveur.py`](../posture/serveur.py) ; côté serveur, passerelle [`server/src/analysis/devices.gateway.ts`](../../server/src/analysis/devices.gateway.ts), Pi connectés [`device-connections.ts`](../../server/src/analysis/device-connections.ts), envoi des commandes et flux SSE dans [`analysis.service.ts`](../../server/src/analysis/analysis.service.ts) (`live()`), état en direct [`dto/device-messages.dto.ts`](../../server/src/analysis/dto/device-messages.dto.ts) et [`live-states.ts`](../../server/src/analysis/live-states.ts), alertes relayées dans [`posture-results.service.ts`](../../server/src/analysis/posture-results.service.ts), refus des messages non authentifiés dans [`server/src/auth/auth.guard.ts`](../../server/src/auth/auth.guard.ts).

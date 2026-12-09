@@ -8,7 +8,7 @@ Documentation de référence : `docs/poc-raspberry.md` (plan, installation, briq
 
 - **Aucune image ne quitte le Pi ni n'est écrite sur le disque** : pas de `cv2.imwrite`, pas d'enregistrement vidéo, pas d'envoi de pixels. Seuls des chiffres (points, angles, postures, événements) peuvent être écrits dans `resultats/`.
 - **Rien dans `resultats/` ni dans `models/*.tflite` ou `models/*.joblib` n'est commité** (données personnelles des volontaires ; modèles téléchargés ; classifieur appris sur les volontaires). Ne pas modifier `edge/.gitignore` pour les inclure.
-- **Les points du corps ne partent pas au serveur** : en session réelle, seuls l'état en direct (2 angles, posture, score), les événements et des résumés par période sont envoyés (audit §7.2, `docs/poc-raspberry.md` §5.5).
+- **Les points du corps ne partent pas au serveur** : en session réelle, seuls l'état en direct (2 angles, posture, score), les événements et des résumés par période sont envoyés (audit §7.2, `docs/poc-raspberry.md` §5.5). **Seule exception : la session d'enregistrement** (volontaire d'accord, sous pseudonyme), où les points de chaque image partent avec leur étiquette, en HTTPS POST par la file d'envoi (`docs/liaison-serveur.md` §9, `docs/plan-enregistrement.md`). Jamais dans une autre session : le serveur les refuse (`403`).
 
 ## Organisation
 
