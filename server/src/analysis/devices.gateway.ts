@@ -14,13 +14,17 @@ import { WebSocket, type WebSocketServer } from 'ws';
 import type { AuthenticatedSocket } from '../auth/auth.guard.js';
 import { AuthService } from '../auth/auth.service.js';
 import { DeviceAllowed } from '../auth/decorators.js';
-import { DeviceType } from '../entities/index.js';
+import { DeviceType, SessionKind } from '../entities/index.js';
 import { AnalysisService } from './analysis.service.js';
 import {
   DeviceConnections,
   REPLACED_CLOSE_CODE,
 } from './device-connections.js';
-import { LiveStateDto } from './dto/device-messages.dto.js';
+import {
+  LiveStateDto,
+  RecordingEndMessageDto,
+  RecordingStepMessageDto,
+} from './dto/device-messages.dto.js';
 import { LiveStates } from './live-states.js';
 import { WsValidationFilter } from './ws-validation.filter.js';
 
@@ -140,7 +144,7 @@ export class DevicesGateway
       // Enregistrée avant de lire la session : un start ou un stop arrivé
       // entre-temps est gardé et envoyé juste après `ready`.
       this.connections.add(device.id, client);
-      const sessionId = await this.analysis.runningSessionId(device.id);
+      const session = await this.analysis.runningSession(device.id);
       if (client.readyState !== WebSocket.OPEN) {
         // Fermée pendant la vérification : handleDisconnect est déjà passé.
         this.connections.remove(device.id, client);
@@ -148,10 +152,11 @@ export class DevicesGateway
       }
       this.connections.ready(device.id, client, {
         deviceId: device.id,
-        sessionId,
+        sessionId: session?.id ?? null,
+        kind: session?.kind ?? null,
       });
       this.logger.log(
-        `Appareil connecté : ${device.id} (session ${sessionId ?? 'aucune'})`,
+        `Appareil connecté : ${device.id} (session ${session ? `${session.id}, ${session.kind}` : 'aucune'})`,
       );
     } catch (err) {
       this.logger.error('Échec de la vérification de connexion', err);
@@ -178,11 +183,51 @@ export class DevicesGateway
     @MessageBody() state: LiveStateDto,
   ) {
     const deviceId = client.deviceId!;
-    const running = await this.analysis.runningSessionId(deviceId);
-    if (running !== state.sessionId) {
+    const running = await this.analysis.runningSession(deviceId);
+    if (running?.id !== state.sessionId) {
       throw new WsException('Session pas en cours pour cet appareil');
     }
     this.liveStates.set(deviceId, state);
+  }
+
+  /**
+   * Nouvelle étape d'un enregistrement (contrat §9) : gardée en mémoire et
+   * relayée à l'app (flux /live, event step). Seulement pour l'enregistrement
+   * en cours de cet appareil.
+   */
+  @SubscribeMessage('recording:step')
+  async recordingStep(
+    @ConnectedSocket() client: DeviceSocket,
+    @MessageBody() step: RecordingStepMessageDto,
+  ) {
+    const deviceId = client.deviceId!;
+    const running = await this.analysis.runningSession(deviceId);
+    if (
+      running?.id !== step.sessionId ||
+      running.kind !== SessionKind.recording
+    ) {
+      throw new WsException('Enregistrement pas en cours pour cet appareil');
+    }
+    this.liveStates.setStep(deviceId, step);
+  }
+
+  /**
+   * Fin du programme d'enregistrement (contrat §9) : le serveur arrête la
+   * session (session:stop au Pi, status ended dans le flux). Déjà arrêtée par
+   * la personne : rien à faire.
+   */
+  @SubscribeMessage('recording:end')
+  async recordingEnd(
+    @ConnectedSocket() client: DeviceSocket,
+    @MessageBody() end: RecordingEndMessageDto,
+  ) {
+    const ended = await this.analysis.endRecording(
+      client.deviceId!,
+      end.sessionId,
+    );
+    if (ended) {
+      this.logger.log(`Enregistrement terminé par le Pi : ${end.sessionId}`);
+    }
   }
 
   @SubscribeMessage('ping')

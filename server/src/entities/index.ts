@@ -11,5 +11,7 @@ export * from './device-session.entity.js';
 export * from './keypoint.entity.js';
 export * from './posture-event.entity.js';
 export * from './posture-summary.entity.js';
+export * from './recording.js';
+export * from './recording-step.entity.js';
 export * from './role.js';
 export * from './user.entity.js';

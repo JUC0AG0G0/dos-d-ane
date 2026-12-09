@@ -16,6 +16,7 @@ import {
   ApiBearerAuth,
   ApiConflictResponse,
   ApiCreatedResponse,
+  ApiForbiddenResponse,
   ApiNoContentResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
@@ -25,7 +26,7 @@ import {
 } from '@nestjs/swagger';
 import type { Observable } from 'rxjs';
 import type { AuthContext } from '../auth/auth.guard.js';
-import { CurrentAuth } from '../auth/decorators.js';
+import { CurrentAuth, DeviceAllowed } from '../auth/decorators.js';
 import { AnalysisService } from './analysis.service.js';
 import type { LiveMessage } from './live-states.js';
 import {
@@ -139,7 +140,7 @@ export class AnalysisSessionsController {
   @ApiOperation({
     summary: 'Suit une session en direct (Server-Sent Events)',
     description:
-      'Flux text/event-stream. À l’ouverture : event: status (setup, running, paused, ended) puis le dernier état du Pi. Ensuite : chaque état (event: state), chaque début ou fin d’alerte (event: alert, endedAt null au début), chaque changement de statut, et event: ping toutes les 30 s. Le flux se ferme après status ended ou deleted. Jamais stocké. EventSource n’envoie pas d’en-tête Authorization : lire le flux avec fetch.',
+      'Flux text/event-stream. À l’ouverture : event: status (setup, running, paused, ended) puis le dernier état du Pi. Ensuite : chaque état (event: state), chaque début ou fin d’alerte (event: alert, endedAt null au début), en enregistrement chaque nouvelle étape (event: step, aussi à l’ouverture), chaque changement de statut, et event: ping toutes les 30 s. Le flux se ferme après status ended ou deleted. Jamais stocké. EventSource n’envoie pas d’en-tête Authorization : lire le flux avec fetch.',
   })
   @ApiOkResponse({ description: 'Flux d’événements' })
   @ApiNotFoundResponse({ description: 'Session introuvable' })
@@ -304,14 +305,23 @@ export class AnalysisSessionsController {
   }
 
   @Post(':id/captures')
+  @DeviceAllowed()
   @ApiOperation({
     summary: 'Envoie une capture (points annotés) dans une session en cours',
     description:
-      'L’appareil doit faire partie de la session. Seuls les points détectés sont envoyés.',
+      'L’appareil doit faire partie de la session. Seuls les points détectés sont envoyés. Un Raspberry Pi n’envoie des points que dans une session d’enregistrement, avec clientId, capturedAt, label et step (edge/docs/liaison-serveur.md §9) : acceptés aussi après la fin, sans doublon pour un même clientId.',
   })
-  @ApiCreatedResponse({ type: CaptureDto })
+  @ApiCreatedResponse({
+    type: CaptureDto,
+    description: 'Enregistrée, ou déjà reçue (même clientId)',
+  })
   @ApiBadRequestResponse({
-    description: 'Corps invalide ou point en dehors de l’image',
+    description:
+      'Corps invalide, point en dehors de l’image, champs d’enregistrement manquants (Pi) ou envoyés hors Pi',
+  })
+  @ApiForbiddenResponse({
+    description:
+      'Raspberry Pi dans une session qui n’est pas un enregistrement',
   })
   @ApiNotFoundResponse({ description: 'Session introuvable' })
   @ApiConflictResponse({
