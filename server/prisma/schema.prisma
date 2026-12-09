@@ -32,6 +32,8 @@ enum Role {
 /// main dans la migration.
 /// consentedAt et consentVersion : dernière version de la politique acceptée
 /// (CONSENT_VERSION) ; renseignés ensemble ou pas du tout (CHECK).
+/// pseudonym : P05, P06… donné au premier enregistrement (séquence
+/// "pseudonymSeq", ajoutée à la main dans la migration) ; null avant.
 model User {
   id               String            @id @default(dbgenerated("uuidv7()")) @db.Uuid
   email            String            @unique
@@ -44,6 +46,7 @@ model User {
   uploadedMedia    Media[]
   consentedAt      DateTime?         @db.Timestamptz(3)
   consentVersion   String?
+  pseudonym        String?           @unique
   createdAt        DateTime          @default(now()) @db.Timestamptz(3)
   updatedAt        DateTime          @default(now()) @updatedAt @db.Timestamptz(3)
 
@@ -133,19 +136,79 @@ model AuthSession {
 /// null), en pause (une pause ouverte) puis terminée.
 /// userId null : compte supprimé, la session est gardée anonyme pour
 /// l'entraînement des modèles et n'apparaît plus nulle part.
+/// kind recording : session d'enregistrement (edge/docs/liaison-serveur.md §9),
+/// avec l'heure de l'accord et le pseudonyme du compte, recopié pour rester
+/// après la suppression du compte ; une session normal n'a ni l'un ni l'autre
+/// (CHECK).
 model AnalysisSession {
-  id             String                 @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  userId         String?                @db.Uuid
-  user           User?                  @relation(fields: [userId], references: [id], onDelete: SetNull)
-  startedAt      DateTime?              @db.Timestamptz(3)
-  endedAt        DateTime?              @db.Timestamptz(3)
-  deviceSessions DeviceSession[]
-  pauses         AnalysisSessionPause[]
-  createdAt      DateTime               @default(now()) @db.Timestamptz(3)
-  updatedAt      DateTime               @default(now()) @updatedAt @db.Timestamptz(3)
+  id                 String                 @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId             String?                @db.Uuid
+  user               User?                  @relation(fields: [userId], references: [id], onDelete: SetNull)
+  kind               SessionKind            @default(normal)
+  recordingConsentAt DateTime?              @db.Timestamptz(3)
+  pseudonym          String?
+  startedAt          DateTime?              @db.Timestamptz(3)
+  endedAt            DateTime?              @db.Timestamptz(3)
+  deviceSessions     DeviceSession[]
+  pauses             AnalysisSessionPause[]
+  steps              RecordingStep[]
+  createdAt          DateTime               @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime               @default(now()) @updatedAt @db.Timestamptz(3)
 
   @@index([userId])
   @@map("analysisSessions")
+}
+
+/// Type de session : normal (analyse de posture, aucun point du corps envoyé
+/// par un Pi) ou recording (enregistrement guidé, points étiquetés).
+enum SessionKind {
+  normal
+  recording
+}
+
+/// Étiquette d'une image d'enregistrement : la consigne en cours (comme
+/// edge/outils/enregistrer.py), TRANSITION pendant les 5 premières secondes
+/// d'une étape.
+enum RecordingLabel {
+  CALIBRATION
+  GOOD
+  FORWARD_HEAD
+  TRUNK_FORWARD
+  TRUNK_BACKWARD
+  NECK_FLEXION
+  TRANSITION
+}
+
+/// Vérification d'une étape par l'admin. removed : ses captures sont
+/// supprimées tout de suite (edge/docs/plan-enregistrement.md §5).
+enum StepStatus {
+  to_check
+  validated
+  removed
+}
+
+/// Côté de la personne vu par la caméra.
+enum BodySide {
+  left
+  right
+}
+
+/// Étape du programme d'un enregistrement, créée à sa première capture.
+/// label est sa consigne, jamais TRANSITION, et index commence à 1 (CHECK).
+/// Début et fin se déduisent de ses captures.
+model RecordingStep {
+  id                String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  analysisSessionId String          @db.Uuid
+  analysisSession   AnalysisSession @relation(fields: [analysisSessionId], references: [id], onDelete: Cascade)
+  index             Int
+  label             RecordingLabel
+  status            StepStatus      @default(to_check)
+  captures          Capture[]
+  createdAt         DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime        @default(now()) @updatedAt @db.Timestamptz(3)
+
+  @@unique([analysisSessionId, index])
+  @@map("recordingSteps")
 }
 
 /// Pause d'une session en cours : toute la session arrête de capturer et le
@@ -193,17 +256,27 @@ model DeviceSession {
 
 /// Prise de vue d'un appareil à un instant donné. L'image n'est pas stockée,
 /// seulement sa taille en pixels pour replacer les keypoints.
+/// Capture d'un enregistrement (envoyée par le Pi) : clientId (unique par
+/// participation : un renvoi ne crée pas de doublon), label et stepId sont
+/// remplis ensemble, ou pas du tout pour les captures du téléphone (CHECK).
 model Capture {
-  id              String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  deviceSessionId String        @db.Uuid
-  deviceSession   DeviceSession @relation(fields: [deviceSessionId], references: [id], onDelete: Cascade)
-  capturedAt      DateTime      @db.Timestamptz(3)
+  id              String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  deviceSessionId String          @db.Uuid
+  deviceSession   DeviceSession   @relation(fields: [deviceSessionId], references: [id], onDelete: Cascade)
+  clientId        String?
+  capturedAt      DateTime        @db.Timestamptz(3)
   imageWidth      Int
   imageHeight     Int
+  label           RecordingLabel?
+  side            BodySide?
+  stepId          String?         @db.Uuid
+  step            RecordingStep?  @relation(fields: [stepId], references: [id], onDelete: Cascade)
   keypoints       Keypoint[]
-  createdAt       DateTime      @default(now()) @db.Timestamptz(3)
+  createdAt       DateTime        @default(now()) @db.Timestamptz(3)
 
+  @@unique([deviceSessionId, clientId])
   @@index([deviceSessionId, capturedAt])
+  @@index([stepId])
   @@map("captures")
 }
 
