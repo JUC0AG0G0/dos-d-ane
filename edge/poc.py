@@ -465,7 +465,10 @@ def servir(args, config, movenet):
                 if liaison.envoyer("recording:end", {"sessionId": id_session}):
                     a_terminer.discard(id_session)
             if analyse and time.monotonic() >= prochaine:
-                prochaine = time.monotonic() + analyse.image()
+                # image() a déjà retiré son temps de calcul de l'attente : lire l'heure après, pas avant
+                # (sinon il est retiré deux fois : 5 images/s au lieu de 3 en enregistrement, le 09/12).
+                attente = analyse.image()
+                prochaine = time.monotonic() + attente
             # Attente de la prochaine image sur la file des ordres : un stop est traité tout de suite.
             attente = max(0.0, prochaine - time.monotonic()) if analyse else 1.0
             try:
