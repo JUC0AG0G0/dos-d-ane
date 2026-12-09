@@ -48,6 +48,16 @@ export function PrivacyPolicy() {
             minutes, un résumé : score de posture et temps passé en bonne,
             moyenne ou mauvaise posture, image ignorée ou personne absente.
           </li>
+          <li>
+            <strong>Séance d'enregistrement</strong> (facultative, si vous
+            acceptez d'y participer) : le Raspberry Pi vous demande de prendre
+            une suite de postures (bonne posture, tête en avant, buste penché…)
+            et envoie, pour chaque image, la position des 17 points du corps,
+            l'heure, la consigne affichée à ce moment et le côté vu par la
+            caméra. Le serveur y ajoute un pseudonyme (par exemple P05) et la
+            date de votre accord.{' '}
+            <strong>Aucune image ne quitte le Raspberry Pi.</strong>
+          </li>
         </ul>
         <p>
           Les points du corps, les alertes et les résumés peuvent révéler des
@@ -81,6 +91,14 @@ export function PrivacyPolicy() {
             Repérer les problèmes de posture les plus fréquents et entraîner les
             modèles d'analyse pour améliorer les exercices : statistiques
             agrégées et données anonymisées, sans lien avec votre compte.
+          </li>
+          <li>
+            Entraîner l'IA de Dos d'âne à reconnaître les postures à partir des
+            séances d'enregistrement : votre consentement explicite, donné avant
+            chaque séance en cochant la case d'accord (art. 6.1.a et 9.2.a).
+            Sans cet accord, la séance ne démarre pas ; le refuser ne change
+            rien à l'utilisation normale de Dos d'âne. Vous pouvez arrêter une
+            séance à tout moment.
           </li>
         </ul>
         <p>
@@ -116,6 +134,14 @@ export function PrivacyPolicy() {
           l'adresse complète que compte par compte. Pour la posture, ils ne
           voient que des statistiques anonymisées.
         </p>
+        <p>
+          Les séances d'enregistrement sont vérifiées une à une par un
+          administrateur, qui voit le pseudonyme, la date, le squelette dessiné
+          à partir des points et les angles de la tête, du tronc et du cou, mais
+          ni votre nom, ni votre email, ni aucune image. Il valide chaque étape
+          où la consigne a été suivie et retire les autres, dont les points sont
+          alors supprimés. Seules les étapes validées servent à l'entraînement.
+        </p>
       </LegalSection>
 
       <LegalSection title="Durées de conservation">
@@ -134,6 +160,12 @@ export function PrivacyPolicy() {
             2027. Vous pouvez supprimer une session et ses données à tout moment
             depuis sa page.
           </li>
+          <li>
+            Séances d'enregistrement : 6 mois après la séance, au plus tard le
+            1er aout 2027, puis supprimées automatiquement avec tous leurs
+            points. Vous pouvez en supprimer une plus tôt depuis sa page, dans
+            Sessions.
+          </li>
         </ul>
         <p>
           Supprimer votre compte supprime votre email, votre nom affiché, votre
@@ -142,7 +174,9 @@ export function PrivacyPolicy() {
           votre compte et de vos appareils (seul le type d'appareil est gardé,
           par exemple « Raspberry Pi »), pour entraîner et améliorer les
           modèles, au plus tard jusqu'au 1er aout 2027. Pour qu'elles soient
-          supprimées elles aussi, supprimez vos sessions avant votre compte.
+          supprimées elles aussi, supprimez vos sessions avant votre compte. Les
+          séances d'enregistrement restent sous leur pseudonyme jusqu'à leur
+          suppression automatique, 6 mois après la séance.
         </p>
       </LegalSection>
 

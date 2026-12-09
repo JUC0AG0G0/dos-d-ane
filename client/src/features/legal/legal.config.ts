@@ -1,4 +1,4 @@
-export const LEGAL_UPDATED_AT = '8 décembre 2026';
+export const LEGAL_UPDATED_AT = '9 décembre 2026';
 
 export const LEGAL_PAGES = [
   { to: '/legal/notice', label: 'Mentions légales' },
