@@ -36,6 +36,14 @@ const AdminAdvicePage = lazyPage(
   () => import('@/pages/AdminAdvicePage'),
   'AdminAdvicePage',
 );
+const AdminRecordingPage = lazyPage(
+  () => import('@/pages/AdminRecordingPage'),
+  'AdminRecordingPage',
+);
+const AdminRecordingsPage = lazyPage(
+  () => import('@/pages/AdminRecordingsPage'),
+  'AdminRecordingsPage',
+);
 const AdminMediaPage = lazyPage(
   () => import('@/pages/AdminMediaPage'),
   'AdminMediaPage',
@@ -139,6 +147,14 @@ const router = createBrowserRouter([
                     element: <AdminAdvicePage />,
                   },
                   { path: '/admin/medias', element: <AdminMediaPage /> },
+                  {
+                    path: '/admin/enregistrements',
+                    element: <AdminRecordingsPage />,
+                  },
+                  {
+                    path: '/admin/enregistrements/:id',
+                    element: <AdminRecordingPage />,
+                  },
                 ],
               },
             ],
