@@ -33,6 +33,7 @@ const appareil = (modif: Partial<Device> = {}): Device => ({
 const session = (modif: Partial<AnalysisSession> = {}): AnalysisSession => ({
   id: 's',
   status: 'running',
+  kind: 'normal',
   createdAt: '2026-12-03T10:00:00.000Z',
   startedAt: '2026-12-03T10:00:00.000Z',
   endedAt: null,

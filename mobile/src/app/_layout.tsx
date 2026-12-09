@@ -63,6 +63,7 @@ function Navigation() {
         <Stack.Screen name="(onglets)" />
         <Stack.Screen name="session-en-cours" options={{ gestureEnabled: false }} />
         <Stack.Screen name="session-pi" />
+        <Stack.Screen name="enregistrement" />
         <Stack.Screen name="bilan/[debut]" />
         <Stack.Screen name="exercice/[id]" />
       </Stack.Protected>

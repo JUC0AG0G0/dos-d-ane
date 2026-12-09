@@ -61,6 +61,12 @@ export function EcranSessionPi({
   // Après l'arrêt, le direct est fermé : les fins d'alertes arrivent par le bilan.
   const alertes = fusionnerAlertes(bilan.alertes, direct.alertes);
   const lancee = !!session && session.status !== 'setup';
+  // Pi rejoint en plein enregistrement (Démarrer → Rejoindre) : pas d'analyse à montrer.
+  const enregistrement = session?.kind === 'recording' ? session.id : null;
+  useEffect(() => {
+    if (enregistrement)
+      router.replace({ pathname: '/enregistrement', params: { sessionId: enregistrement } });
+  }, [enregistrement]);
 
   const [maintenant, setMaintenant] = useState(() => Date.now());
   useEffect(() => {

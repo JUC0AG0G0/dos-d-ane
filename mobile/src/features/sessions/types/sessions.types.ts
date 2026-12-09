@@ -23,10 +23,14 @@ export interface SessionPause {
   endedAt: string | null;
 }
 
+/** normal : analyse de posture ; recording : session d'enregistrement (consignes, pas d'analyse). */
+export type SessionKind = 'normal' | 'recording';
+
 /** Détail d'une session (GET /analysis-sessions/:id et réponses des commandes). */
 export interface AnalysisSession {
   id: string;
   status: AnalysisSessionStatus;
+  kind: SessionKind;
   createdAt: string;
   startedAt: string | null;
   endedAt: string | null;
@@ -47,6 +51,8 @@ export interface AnalysisSession {
 export interface SessionSummary {
   id: string;
   status: AnalysisSessionStatus;
+  kind: SessionKind;
+  captureCount: number;
   startedAt: string | null;
   endedAt: string | null;
   /** Durée active (pauses non comprises), null en préparation. */
@@ -180,4 +186,30 @@ export interface PostureSummary {
   secondsIgnored: number;
   /** Personne absente : pas comptée dans le score. */
   secondsAbsent: number;
+}
+
+// --- Session d'enregistrement (edge/docs/liaison-serveur.md §9) ---------------
+
+/** Consigne d'une étape d'enregistrement. */
+export type RecordingLabel =
+  | 'CALIBRATION'
+  | 'GOOD'
+  | 'FORWARD_HEAD'
+  | 'TRUNK_FORWARD'
+  | 'TRUNK_BACKWARD'
+  | 'NECK_FLEXION';
+
+/** Étape en cours d'un enregistrement, annoncée par le Pi (flux /live, event step). */
+export interface LiveStep {
+  sessionId: string;
+  deviceId: string;
+  /** À partir de 1. */
+  index: number;
+  total: number;
+  label: RecordingLabel;
+  instruction: string;
+  /** Fin de l'étape (horloge du Pi). */
+  endsAt: string;
+  /** Consigne de l'étape suivante ; null à la dernière. */
+  next: string | null;
 }
