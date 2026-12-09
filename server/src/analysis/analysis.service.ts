@@ -14,7 +14,7 @@ import {
   takeWhile,
 } from 'rxjs';
 import type { AuthContext } from '../auth/auth.guard.js';
-import { DeviceType } from '../entities/index.js';
+import { DeviceType, SessionKind } from '../entities/index.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { attached } from './attached.js';
@@ -118,6 +118,7 @@ const pauseSelect = {
 
 const sessionSelect = {
   id: true,
+  kind: true,
   createdAt: true,
   startedAt: true,
   endedAt: true,
@@ -189,6 +190,7 @@ const scoreOf = (
 
 const toSummary = (session: SessionRow): AnalysisSessionSummaryDto => ({
   id: session.id,
+  kind: session.kind,
   status: statusOf(session),
   createdAt: session.createdAt,
   startedAt: session.startedAt,
@@ -290,6 +292,9 @@ export class AnalysisService {
     auth: AuthContext,
     dto: StartAnalysisSessionDto,
   ): Promise<AnalysisSessionDetailDto> {
+    if (dto.kind === SessionKind.recording) {
+      return this.createRecording(auth, dto);
+    }
     const devices: { deviceId: string; deviceType: string }[] = [];
     if (dto.deviceIds) {
       for (const deviceId of dto.deviceIds) {
@@ -317,6 +322,61 @@ export class AnalysisService {
         },
       },
       select: { id: true },
+    });
+    return this.detail(auth.userId, session.id);
+  }
+
+  /**
+   * Session d'enregistrement (edge/docs/liaison-serveur.md §9) : un seul
+   * Raspberry Pi, l'accord du volontaire, et le pseudonyme du compte, donné à
+   * son premier enregistrement et recopié sur la session.
+   */
+  private async createRecording(
+    auth: AuthContext,
+    dto: StartAnalysisSessionDto,
+  ): Promise<AnalysisSessionDetailDto> {
+    if (dto.recordingConsent !== true) {
+      throw new BadRequestException(
+        'Un enregistrement demande l’accord du volontaire',
+      );
+    }
+    if (dto.deviceIds?.length !== 1) {
+      throw new BadRequestException(
+        'Un enregistrement se fait avec un seul Raspberry Pi',
+      );
+    }
+    const [deviceId] = dto.deviceIds;
+    const device = await this.captureDevice(auth.userId, deviceId);
+    if (device.type !== DeviceType.Raspberry) {
+      throw new BadRequestException(
+        'Un enregistrement se fait avec un seul Raspberry Pi',
+      );
+    }
+    this.assertOnline(deviceId, device.type);
+    const session = await this.prisma.$transaction(async (tx) => {
+      // Ne touche que le compte sans pseudonyme : deux enregistrements lancés
+      // en même temps ne lui en donnent pas deux.
+      await tx.$executeRaw`
+        UPDATE users
+        SET pseudonym = 'P' || lpad(nextval('"pseudonymSeq"')::text, 2, '0')
+        WHERE id = ${auth.userId}::uuid AND pseudonym IS NULL`;
+      const { pseudonym } = await tx.user.findUniqueOrThrow({
+        where: { id: auth.userId },
+        select: { pseudonym: true },
+      });
+      const now = new Date();
+      return tx.analysisSession.create({
+        data: {
+          userId: auth.userId,
+          kind: SessionKind.recording,
+          recordingConsentAt: now,
+          pseudonym,
+          deviceSessions: {
+            create: { deviceId, deviceType: device.type, startedAt: now },
+          },
+        },
+        select: { id: true },
+      });
     });
     return this.detail(auth.userId, session.id);
   }
@@ -542,14 +602,15 @@ export class AnalysisService {
     if (withoutKey > 0) {
       throw piWithoutKey();
     }
-    await this.prisma.$transaction(async (tx) => {
+    const { kind } = await this.prisma.$transaction(async (tx) => {
       await this.assertFree(tx, id, deviceIds);
-      await tx.analysisSession.update({
+      return tx.analysisSession.update({
         where: { id },
         data: { startedAt: new Date() },
+        select: { kind: true },
       });
     });
-    this.notify(deviceIds, 'session:start', id);
+    this.notify(deviceIds, 'session:start', id, kind);
     this.announce(id, AnalysisSessionStatus.Running);
     return this.detail(userId, id);
   }
@@ -562,6 +623,10 @@ export class AnalysisService {
         ? new ConflictException('Session déjà en pause')
         : conflictFor(status);
     }
+    await this.assertNotRecording(
+      id,
+      'Un enregistrement ne se met pas en pause : arrêtez-le et recommencez',
+    );
     try {
       await this.prisma.analysisSessionPause.create({
         data: { analysisSessionId: id, startedAt: new Date() },
@@ -588,7 +653,13 @@ export class AnalysisService {
       where: { analysisSessionId: id, endedAt: null },
       data: { endedAt: new Date() },
     });
-    this.notify(await this.openDeviceIds(id), 'session:start', id);
+    // Un enregistrement ne se met jamais en pause : session normale.
+    this.notify(
+      await this.openDeviceIds(id),
+      'session:start',
+      id,
+      SessionKind.normal,
+    );
     this.announce(id, AnalysisSessionStatus.Running);
     return this.detail(userId, id);
   }
@@ -644,10 +715,12 @@ export class AnalysisService {
 
   /**
    * Session en cours (lancée, ni en pause ni terminée) à laquelle participe
-   * l'appareil, ou null : envoyée au Pi à chaque connexion (`ready`), pour
-   * qu'il rattrape un start, un stop ou une pause manqués.
+   * l'appareil, avec son type, ou null : envoyée au Pi à chaque connexion
+   * (`ready`), pour qu'il rattrape un start, un stop ou une pause manqués.
    */
-  async runningSessionId(deviceId: string): Promise<string | null> {
+  async runningSession(
+    deviceId: string,
+  ): Promise<{ id: string; kind: SessionKind } | null> {
     const deviceSession = await this.prisma.deviceSession.findFirst({
       where: {
         deviceId,
@@ -658,9 +731,9 @@ export class AnalysisService {
           pauses: { none: { endedAt: null } },
         },
       },
-      select: { analysisSessionId: true },
+      select: { analysisSession: { select: { id: true, kind: true } } },
     });
-    return deviceSession?.analysisSessionId ?? null;
+    return deviceSession?.analysisSession ?? null;
   }
 
   async addDevice(
@@ -669,6 +742,10 @@ export class AnalysisService {
     deviceId: string,
   ): Promise<AnalysisSessionDetailDto> {
     const status = await this.openSession(userId, id);
+    await this.assertNotRecording(
+      id,
+      'Un enregistrement se fait avec un seul Raspberry Pi',
+    );
     const device = await this.captureDevice(userId, deviceId);
     this.assertOnline(deviceId, device.type);
     const existing = await this.prisma.deviceSession.findUnique({
@@ -707,7 +784,7 @@ export class AnalysisService {
         : error;
     }
     if (isLaunched(status)) {
-      this.notify([deviceId], 'session:start', id);
+      this.notify([deviceId], 'session:start', id, SessionKind.normal);
     }
     return this.detail(userId, id);
   }
@@ -969,14 +1046,42 @@ export class AnalysisService {
     return deviceSessions.map((ds) => attached(ds.deviceId));
   }
 
-  /** Prévient les Pi connectés ; les autres se mettront à jour à leur connexion (`ready`). */
+  /** Refuse une action qui n'a pas de sens pendant un enregistrement. */
+  private async assertNotRecording(id: string, message: string) {
+    const session = await this.prisma.analysisSession.findUniqueOrThrow({
+      where: { id },
+      select: { kind: true },
+    });
+    if (session.kind === SessionKind.recording) {
+      throw new ConflictException(message);
+    }
+  }
+
+  /**
+   * Prévient les Pi connectés ; les autres se mettront à jour à leur connexion
+   * (`ready`). session:start porte le type de session : le Pi lance l'analyse
+   * ou le programme d'enregistrement.
+   */
+  private notify(
+    deviceIds: string[],
+    event: 'session:start',
+    sessionId: string,
+    kind: SessionKind,
+  ): void;
+  private notify(
+    deviceIds: string[],
+    event: 'session:stop',
+    sessionId: string,
+  ): void;
   private notify(
     deviceIds: string[],
     event: 'session:start' | 'session:stop',
     sessionId: string,
+    kind?: SessionKind,
   ) {
+    const data = kind ? { sessionId, kind } : { sessionId };
     for (const deviceId of deviceIds) {
-      this.connections.send(deviceId, event, { sessionId });
+      this.connections.send(deviceId, event, data);
     }
   }
 }

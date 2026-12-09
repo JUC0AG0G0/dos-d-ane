@@ -140,7 +140,7 @@ export class DevicesGateway
       // Enregistrée avant de lire la session : un start ou un stop arrivé
       // entre-temps est gardé et envoyé juste après `ready`.
       this.connections.add(device.id, client);
-      const sessionId = await this.analysis.runningSessionId(device.id);
+      const session = await this.analysis.runningSession(device.id);
       if (client.readyState !== WebSocket.OPEN) {
         // Fermée pendant la vérification : handleDisconnect est déjà passé.
         this.connections.remove(device.id, client);
@@ -148,10 +148,11 @@ export class DevicesGateway
       }
       this.connections.ready(device.id, client, {
         deviceId: device.id,
-        sessionId,
+        sessionId: session?.id ?? null,
+        kind: session?.kind ?? null,
       });
       this.logger.log(
-        `Appareil connecté : ${device.id} (session ${sessionId ?? 'aucune'})`,
+        `Appareil connecté : ${device.id} (session ${session ? `${session.id}, ${session.kind}` : 'aucune'})`,
       );
     } catch (err) {
       this.logger.error('Échec de la vérification de connexion', err);
@@ -178,8 +179,8 @@ export class DevicesGateway
     @MessageBody() state: LiveStateDto,
   ) {
     const deviceId = client.deviceId!;
-    const running = await this.analysis.runningSessionId(deviceId);
-    if (running !== state.sessionId) {
+    const running = await this.analysis.runningSession(deviceId);
+    if (running?.id !== state.sessionId) {
       throw new WsException('Session pas en cours pour cet appareil');
     }
     this.liveStates.set(deviceId, state);

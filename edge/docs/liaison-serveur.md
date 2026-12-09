@@ -97,9 +97,9 @@ Erreur renvoyée par le serveur : `{ "event": "exception", "data": { "status": "
 
 | `event` | Sens | `data` | État |
 |---|---|---|---|
-| `ready` | serveur → Pi | `{ "deviceId": "<uuid>", "sessionId": "<uuid>" \| null }` | ✅ connexion acceptée ; toujours le premier message |
+| `ready` | serveur → Pi | `{ "deviceId": "<uuid>", "sessionId": "<uuid>" \| null, "kind": "normal" \| "recording" \| null }` | ✅ connexion acceptée ; toujours le premier message ; `kind` : type de la session (§9) |
 | `ping` → `pong` | Pi → serveur → Pi | n'importe quoi, renvoyé tel quel | ✅ test de la liaison |
-| `session:start` | serveur → Pi | `{ "sessionId": "<uuid>" }` (seuils plus tard) | ✅ |
+| `session:start` | serveur → Pi | `{ "sessionId": "<uuid>", "kind": "normal" \| "recording" }` (seuils plus tard) | ✅ ; `kind` : §9 |
 | `session:stop` | serveur → Pi | `{ "sessionId": "<uuid>" }` | ✅ |
 | `state` | Pi → serveur | voir ci-dessous | ✅ |
 | `heartbeat` | Pi → serveur | température, version, état de la caméra | 🔜 |

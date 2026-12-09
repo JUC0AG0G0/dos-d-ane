@@ -4,6 +4,7 @@ import {
   ArrayMaxSize,
   ArrayUnique,
   IsArray,
+  IsBoolean,
   IsEnum,
   IsIn,
   IsInt,
@@ -15,7 +16,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
-import { BodyPart } from '../../entities/index.js';
+import { BodyPart, SessionKind } from '../../entities/index.js';
 import { AnalysisSessionStatus } from './analysis-responses.dto.js';
 
 /** Filtre de la liste : un état, ou open (en préparation, en cours ou en pause). */
@@ -84,6 +85,25 @@ export class StartAnalysisSessionDto {
   @ArrayUnique({ message: 'Appareil en double' })
   @IsUUID('all', { each: true, message: 'Identifiant invalide' })
   deviceIds?: string[];
+
+  @ApiPropertyOptional({
+    enum: SessionKind,
+    enumName: 'SessionKind',
+    default: SessionKind.normal,
+    description:
+      'recording : session d’enregistrement (edge/docs/liaison-serveur.md §9), avec un seul Raspberry Pi dans deviceIds et recordingConsent à true.',
+  })
+  @IsOptional()
+  @IsEnum(SessionKind, { message: 'Type de session inconnu' })
+  kind?: SessionKind;
+
+  @ApiPropertyOptional({
+    description:
+      'Accord du volontaire, coché dans l’app : obligatoire pour un enregistrement.',
+  })
+  @IsOptional()
+  @IsBoolean({ message: 'Accord invalide' })
+  recordingConsent?: boolean;
 }
 
 export class AddSessionDeviceDto {
