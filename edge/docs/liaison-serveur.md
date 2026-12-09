@@ -13,7 +13,7 @@ Légende : ✅ en place · 🔜 prévu (étape de la branche `feat/envoi-serveur
 | État en direct, alertes, statut de la session ✅ | serveur → app, site | SSE `GET …/live` (§5) | non : relayés, rien de plus n'est stocké |
 | `heartbeat` 🔜 | Pi → serveur | WebSocket | non |
 | Événements (alertes), résumés ✅ | Pi → serveur | HTTPS POST (§4) | oui |
-| Étape d'un enregistrement `recording:step`, fin `recording:end` (serveur et Pi ✅, app 🔜) | Pi → serveur → app | WebSocket puis SSE (§9) | non : dernière étape gardée en mémoire |
+| Étape d'un enregistrement `recording:step`, fin `recording:end` ✅ | Pi → serveur → app | WebSocket puis SSE (§9) | non : dernière étape gardée en mémoire |
 | Points du corps d'un enregistrement (serveur et Pi ✅) | Pi → serveur | HTTPS POST (§9) | oui, 6 mois |
 
 **Ne sort jamais du Pi** : image, pixels, vidéo, nom ou email de la personne. Les **points du corps (keypoints)** non plus, **sauf en session d'enregistrement**, avec l'accord du volontaire (§9).
@@ -266,7 +266,7 @@ npx wscat -c ws://localhost:3000/api/devices/ws -H "Authorization: Bearer <acces
 curl -N -H "Authorization: Bearer <accessToken>" http://localhost:3000/api/analysis-sessions/<id>/live
 ```
 
-## 9. Session d'enregistrement (serveur et Pi ✅, app 🔜)
+## 9. Session d'enregistrement ✅
 
 Session à part, pour récolter des données étiquetées (pourquoi et déroulé : [plan-enregistrement.md](plan-enregistrement.md)). Le Pi déroule le programme d'`enregistrer.py` sans fenêtre et envoie les points de chaque image avec la consigne en cours ; l'app n'affiche que la consigne. **Pas d'analyse de posture** : ni `state`, ni alertes, ni résumés.
 
