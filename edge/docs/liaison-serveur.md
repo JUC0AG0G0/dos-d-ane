@@ -340,4 +340,19 @@ Le serveur garde la dernière étape en mémoire (comme `state`) et la relaie da
 
 L'app calcule le compte à rebours avec `endsAt`, et affiche `next` 5 s avant la fin (`ANNONCE` d'`enregistrer.py`). Un seul message par étape (une dizaine par enregistrement) : la limite d'un message par 0,5 s ne gêne pas.
 
+### Vérification par l'admin, export, conservation
+
+Pourquoi l'admin vérifie étape par étape : [plan-enregistrement.md](plan-enregistrement.md) §5. Routes réservées aux administrateurs (`403` sinon), code dans [`server/src/recordings/`](../../server/src/recordings/) :
+
+| Route | Rôle |
+|---|---|
+| `GET /api/recordings` | enregistrements, le plus récent en premier : pseudonyme, images, étapes à vérifier / validées / retirées (calibration non comprise), date de suppression automatique (`expiresAt`) |
+| `GET /api/recordings/:id` | détail et ses étapes (consigne, statut, nombre d'images) |
+| `GET /api/recordings/:id/steps/:index/captures` | les 17 points de chaque image de l'étape, pour les squelettes et les courbes ; l'étape 1 (calibration) donne la bonne posture de la personne |
+| `PATCH /api/recordings/:id/steps/:index` `{ "status": "validated" \| "removed" }` | valider, ou retirer : les points de l'étape sont **supprimés tout de suite** (définitif), seul le statut reste. `400` sur la calibration, `409` si l'enregistrement est en cours ou l'étape déjà retirée |
+| `POST /api/recordings/:id/validate` | « tout valider » : les étapes encore à vérifier |
+| `GET /api/recordings/export.csv` | une ligne par image des étapes validées, sans `TRANSITION` ni calibration : `personne` (pseudonyme), `session`, `etape`, `heure`, `etiquette`, `cote` (`gauche`, `droite`), puis `x0,y0,c0 … x16,y16,c16` (ordre de MoveNet, comme les CSV du terminal). Pas d'angles : on les recalcule avec [`posture/angles.py`](../posture/angles.py) |
+
+**Suppression automatique** : au démarrage du serveur puis chaque jour, les enregistrements créés il y a plus de 6 mois sont supprimés avec leurs étapes et leurs points ; tous le 1er août 2027, fin annoncée par la politique de confidentialité ([`retention.ts`](../../server/src/recordings/retention.ts)).
+
 Code : côté Pi [`edge/posture/serveur.py`](../posture/serveur.py) ; côté serveur, passerelle [`server/src/analysis/devices.gateway.ts`](../../server/src/analysis/devices.gateway.ts), Pi connectés [`device-connections.ts`](../../server/src/analysis/device-connections.ts), envoi des commandes et flux SSE dans [`analysis.service.ts`](../../server/src/analysis/analysis.service.ts) (`live()`), état en direct [`dto/device-messages.dto.ts`](../../server/src/analysis/dto/device-messages.dto.ts) et [`live-states.ts`](../../server/src/analysis/live-states.ts), alertes relayées dans [`posture-results.service.ts`](../../server/src/analysis/posture-results.service.ts), refus des messages non authentifiés dans [`server/src/auth/auth.guard.ts`](../../server/src/auth/auth.guard.ts).
