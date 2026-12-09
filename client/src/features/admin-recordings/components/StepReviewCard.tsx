@@ -12,9 +12,23 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import { PostureSkeleton } from '@/features/sessions';
+import {
+  PostureSkeleton,
+  RecordingMascot,
+  type MeasuredPosture,
+} from '@/features/sessions';
 import { useApi } from '@/hooks/useApi';
-import { anglesOf, referenceOf, type Angles, type Reference } from '../angles';
+import {
+  alertsOf,
+  anglesOf,
+  CONF_MIN,
+  measuredParts,
+  referenceOf,
+  representativeOf,
+  sideOf,
+  type Angles,
+  type Reference,
+} from '../angles';
 import { STATUS_BADGES, STEP_LABELS } from '../labels';
 import { recordingsService } from '../services/recordings.service';
 import type {
@@ -33,26 +47,93 @@ const ANGLES: { key: keyof Angles; title: string }[] = [
 const degrees = (value: number | null) =>
   value === null ? '—' : `${Math.round(value)}°`;
 
-/** Début, milieu et fin de la posture : trois squelettes, sans image. */
-function Skeletons({ captures }: { captures: StepCapture[] }) {
-  const posture = captures.filter((c) => c.label !== 'TRANSITION');
-  if (posture.length === 0) return null;
-  const picks = [
-    ['début', posture[0]],
-    ['milieu', posture[Math.floor(posture.length / 2)]],
-    ['fin', posture[posture.length - 1]],
-  ] as const;
+/** Tronc et tête mesurés, si les deux le sont. */
+const measuredOf = (r: Reference | null): MeasuredPosture | null =>
+  r && r.head !== null && r.trunk !== null
+    ? { head: r.head, trunk: r.trunk, neck: r.neck }
+    : null;
+
+/**
+ * Posture tenue pendant l'étape (médianes), dessinée par la mascotte ; la
+ * calibration en pointillés derrière. Seuls le tronc, la tête et le regard
+ * sont mesurés.
+ */
+function PostureMascot({
+  posture,
+  reference,
+}: {
+  posture: Reference | null;
+  /** null pour la calibration elle-même. */
+  reference: Reference | null;
+}) {
+  const measured = measuredOf(posture);
+  if (!measured) return null;
+  const ghost = measuredOf(reference);
   return (
-    <div className="grid grid-cols-3 gap-3">
-      {picks.map(([name, capture]) => (
-        <figure key={name} className="grid gap-1 text-center">
-          <PostureSkeleton capture={capture} className="bg-card" />
-          <figcaption className="text-xs text-muted-foreground">
-            {name}
-          </figcaption>
-        </figure>
-      ))}
-    </div>
+    <figure className="grid content-start gap-2">
+      {/* label sans effet avec measured : la posture vient des angles. */}
+      <RecordingMascot
+        label="GOOD"
+        measured={measured}
+        reference={ghost}
+        alerts={alertsOf(measured)}
+      />
+      <figcaption className="grid gap-1 text-xs text-muted-foreground">
+        <span>
+          Posture tenue (médianes) : seuls le tronc, la tête et le regard sont
+          mesurés, les bras et les jambes sont dessinés à leur place.
+        </span>
+        <span>
+          Trait pointillé devant la tête : le regard (oreille → nez, angle du
+          cou).
+        </span>
+        {ghost && (
+          <span>Pointillés pâles : la calibration de la personne.</span>
+        )}
+        <span>
+          En orange : au-delà d’un seuil d’alerte du Pi (tête sous 50°, tronc
+          au-delà de 20° en avant ou de 30° en arrière, cou au-delà de 42°).
+        </span>
+      </figcaption>
+    </figure>
+  );
+}
+
+/**
+ * Une vraie image de la posture, la plus proche des médianes, nettoyée comme
+ * le Pi la lit : côté vu seulement, points mal vus écartés. Sert à vérifier la
+ * détection, que la mascotte ne montre pas.
+ */
+function RepresentativeSkeleton({
+  capture,
+  at,
+}: {
+  capture: StepCapture;
+  /** Secondes depuis le début de l'étape. */
+  at: number;
+}) {
+  const side = sideOf(capture);
+  return (
+    <figure className="grid content-start gap-2">
+      <PostureSkeleton
+        capture={capture}
+        side={side}
+        minConfidence={CONF_MIN}
+        highlight={measuredParts(side)}
+        crop
+        className="aspect-[16/15] bg-card"
+      />
+      <figcaption className="grid gap-1 text-xs text-muted-foreground">
+        <span>
+          Image réelle la plus proche des médianes (à {Math.round(at)} s) : côté
+          vu seulement, points vus avec une confiance d’au moins 0,2.
+        </span>
+        <span>
+          Trait épais : oreille → épaule → hanche, d’où viennent les angles.
+          Points éparpillés ou manquants : détection peu fiable.
+        </span>
+      </figcaption>
+    </figure>
   );
 }
 
@@ -104,6 +185,7 @@ export function StepReviewCard({
     : 0;
   const duration = captures.length ? seconds(captures[captures.length - 1]) : 0;
   const posture = calibration ? reference : referenceOf(captures);
+  const example = posture ? representativeOf(captures, posture) : null;
   const missed = measured.filter((m) => m.angles === null).length;
   const badge = STATUS_BADGES[step.status];
 
@@ -155,7 +237,18 @@ export function StepReviewCard({
             <LoadState error={loaded.error} className="h-40" />
           ) : (
             <>
-              <Skeletons captures={captures} />
+              <div className="grid max-w-2xl gap-4 sm:grid-cols-2">
+                <PostureMascot
+                  posture={posture}
+                  reference={calibration ? null : reference}
+                />
+                {example && (
+                  <RepresentativeSkeleton
+                    capture={example}
+                    at={seconds(example)}
+                  />
+                )}
+              </div>
               <div className="grid gap-4 md:grid-cols-3">
                 {ANGLES.map(({ key, title }) => (
                   <AngleChart
