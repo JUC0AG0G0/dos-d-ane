@@ -60,6 +60,40 @@ const frameOf = (pose: Pose): Frame => ({
   phone: pose.phone ? 1 : 0,
 });
 
+/** Angles mesurés par le Pi (médianes d'une étape), mêmes conventions que Pose. */
+export interface MeasuredPosture {
+  /** 0 = droit, positif = penché en avant, négatif = en arrière. */
+  trunk: number;
+  /** 90 = oreille au-dessus de l'épaule, moins = tête en avant. */
+  head: number;
+  /** Oreille → nez sous l'horizontale, grandit en regardant vers le bas ; null si le nez est mal vu. */
+  neck?: number | null;
+}
+
+/** Longueur du trait de regard, depuis l'oreille. */
+const GAZE = 80;
+
+/** Bout du trait de regard : de l'oreille, vers l'avant, neck degrés sous l'horizontale. */
+function gazeEnd(ear: XY, neck: number): XY {
+  const n = (neck * Math.PI) / 180;
+  return { x: ear.x + GAZE * Math.cos(n), y: ear.y + GAZE * Math.sin(n) };
+}
+
+/**
+ * Posture mesurée. Le Pi ne mesure pas où sont les fesses : quand le tronc
+ * part en arrière, elles avancent juste assez pour que le dos ne traverse pas
+ * le dossier (choix de dessin, comme hipShift dans POSES).
+ */
+function measuredFrame({ trunk, head }: MeasuredPosture): Frame {
+  const back = -TRUNK * Math.sin((trunk * Math.PI) / 180);
+  return {
+    trunk,
+    neck: head,
+    hipShift: Math.max(0, back - 25),
+    phone: 0,
+  };
+}
+
 const mix = (a: Frame, b: Frame, k: number): Frame => ({
   trunk: a.trunk + (b.trunk - a.trunk) * k,
   neck: a.neck + (b.neck - a.neck) * k,
@@ -182,21 +216,36 @@ function Segment({
 
 /**
  * Mascotte assise à son bureau, dans la posture demandée par une consigne
- * d'enregistrement : un exemple à imiter, jamais les points de la personne.
+ * d'enregistrement : un exemple à imiter. Avec measured, elle prend à la
+ * place les angles mesurés (page admin) : bras et jambes restent dessinés à
+ * leur place, seuls le tronc, la tête et le regard viennent de la personne.
  */
 export function RecordingMascot({
   label,
   demo = false,
+  measured,
+  reference,
+  alerts,
   className,
 }: {
   label: RecordingLabel;
   /** Montre le mouvement en boucle (page de préparation). */
   demo?: boolean;
+  /** Angles mesurés : remplacent la posture d'exemple, sans animation. */
+  measured?: MeasuredPosture | null;
+  /** Avec measured : posture de comparaison (calibration), en pointillés. */
+  reference?: MeasuredPosture | null;
+  /** Avec measured : parties en orange (au-delà d'un seuil d'alerte). */
+  alerts?: { trunk: boolean; head: boolean; neck?: boolean };
   className?: string;
 }) {
   const pose = POSES[label];
-  const frame = useAnimatedFrame(label, demo);
+  const animated = useAnimatedFrame(label, demo);
+  const frame = measured ? measuredFrame(measured) : animated;
   const p = figure(frame);
+  const ghost = measured && reference ? figure(measuredFrame(reference)) : null;
+  const trunkMoves = measured ? alerts?.trunk : pose.moves === 'trunk';
+  const neckMoves = measured ? alerts?.head : pose.moves === 'neck';
   const head = { x: p.ear.x + 4, y: p.ear.y - 4 };
   const phone = { x: p.wrist.x + 4, y: p.wrist.y + 6 };
   const deco = (x1: number, y1: number, x2: number, y2: number) => (
@@ -221,7 +270,7 @@ export function RecordingMascot({
     <svg
       viewBox={`0 0 ${W} ${H}`}
       role="img"
-      aria-label="Posture demandée"
+      aria-label={measured ? 'Posture mesurée' : 'Posture demandée'}
       className={cn('w-full rounded-lg', className)}
     >
       <rect width={W} height={H} fill={BACKGROUND} />
@@ -252,16 +301,61 @@ export function RecordingMascot({
           />
         </g>
       )}
+      {ghost && (
+        <g opacity={0.55}>
+          <circle
+            cx={ghost.ear.x + 4}
+            cy={ghost.ear.y - 4}
+            r={24}
+            fill="none"
+            stroke={POINT}
+            strokeWidth={2}
+            strokeDasharray="6 6"
+          />
+          <Segment
+            a={ghost.hip}
+            b={ghost.shoulder}
+            color={POINT}
+            width={3}
+            dashed
+          />
+          <Segment
+            a={ghost.shoulder}
+            b={ghost.ear}
+            color={POINT}
+            width={3}
+            dashed
+          />
+          {reference?.neck != null && (
+            <Segment
+              a={ghost.ear}
+              b={gazeEnd(ghost.ear, reference.neck)}
+              color={POINT}
+              width={2}
+              dashed
+            />
+          )}
+        </g>
+      )}
+      {measured?.neck != null && (
+        <Segment
+          a={p.ear}
+          b={gazeEnd(p.ear, measured.neck)}
+          color={alerts?.neck ? MOVE : STILL}
+          width={3}
+          dashed
+        />
+      )}
       <Segment
         a={p.hip}
         b={p.shoulder}
-        color={pose.moves === 'trunk' ? MOVE : STILL}
+        color={trunkMoves ? MOVE : STILL}
         width={5}
       />
       <Segment
         a={p.shoulder}
         b={p.ear}
-        color={pose.moves === 'neck' ? MOVE : STILL}
+        color={neckMoves ? MOVE : STILL}
         width={5}
       />
       {[p.hip, p.shoulder, p.ear].map((q, i) => (

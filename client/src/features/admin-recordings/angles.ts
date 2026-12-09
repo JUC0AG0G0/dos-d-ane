@@ -8,7 +8,7 @@ import type { StepCapture } from './types/recordings.types';
  */
 
 /** Seuil de confiance d'un point (edge/posture/points.py, CONF_MIN). */
-const CONF_MIN = 0.2;
+export const CONF_MIN = 0.2;
 /** Au-delà, la personne n'est pas de profil. */
 const ECART_EPAULES_MAX = 0.35;
 /** Angles impossibles pour une personne assise : points fantômes. */
@@ -32,23 +32,32 @@ export interface Angles {
 
 const deg = (rad: number) => (rad * 180) / Math.PI;
 
+type Side = keyof typeof SIDES;
+
+const confidences = (capture: Pick<StepCapture, 'keypoints'>) => {
+  const points = new Map(capture.keypoints.map((k) => [k.bodyPart, k]));
+  return (part: BodyPart) => points.get(part)?.confidence ?? 0;
+};
+
+/** Côté envoyé par le Pi ; sinon, comme le Pi, le mieux vu sur cette image. */
+export function sideOf(capture: Pick<StepCapture, 'side' | 'keypoints'>): Side {
+  if (capture.side) return capture.side;
+  const conf = confidences(capture);
+  const total = (s: Side) => SIDES[s].reduce((t, p) => t + conf(p), 0);
+  return total('right') > total('left') ? 'right' : 'left';
+}
+
+/** Points mesurés (oreille, épaule, hanche) d'un côté. */
+export const measuredParts = (side: Side): BodyPart[] => [...SIDES[side]];
+
 /** Angles d'une image, comme le Pi les calcule ; null si l'image est mal vue (le Pi l'ignore aussi). */
 export function anglesOf(
   capture: Pick<StepCapture, 'side' | 'keypoints'>,
 ): Angles | null {
   const points = new Map(capture.keypoints.map((k) => [k.bodyPart, k]));
-  const conf = (part: BodyPart) => points.get(part)?.confidence ?? 0;
+  const conf = confidences(capture);
   const at = (part: BodyPart) => points.get(part) as Keypoint;
-  // Côté envoyé par le Pi ; sinon, comme le Pi, le mieux vu sur cette image.
-  const side =
-    capture.side ??
-    (Object.keys(SIDES) as (keyof typeof SIDES)[]).reduce((best, s) =>
-      SIDES[s].reduce((t, p) => t + conf(p), 0) >
-      SIDES[best].reduce((t, p) => t + conf(p), 0)
-        ? s
-        : best,
-    );
-  const [o, e, h] = SIDES[side];
+  const [o, e, h] = SIDES[sideOf(capture)];
   if (Math.min(conf(o), conf(e), conf(h)) < CONF_MIN) return null;
   const ear = at(o);
   const shoulder = at(e);
@@ -98,6 +107,31 @@ export function median(values: number[]): number | null {
   return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }
 
+/** Seuils d'alerte fixes du Pi (edge/posture/regles.py, SEUILS ; algo-posture.md §5). */
+const ALERT_HEAD = 50;
+const ALERT_TRUNK_FORWARD = 20;
+const ALERT_TRUNK_BACKWARD = -30;
+const ALERT_NECK = 42;
+
+/**
+ * Angles au-delà d'un seuil d'alerte du Pi (tête en avant, dos penché ou
+ * allongé, cou penché), chacun seul : le Pi ne garde en plus qu'une cause
+ * vers l'avant (dos penché avant cou penché), ce qui ne change pas le dessin.
+ */
+export function alertsOf(posture: {
+  head: number;
+  trunk: number;
+  neck?: number | null;
+}) {
+  return {
+    head: posture.head < ALERT_HEAD,
+    trunk:
+      posture.trunk > ALERT_TRUNK_FORWARD ||
+      posture.trunk < ALERT_TRUNK_BACKWARD,
+    neck: posture.neck != null && posture.neck > ALERT_NECK,
+  };
+}
+
 /** Bonne posture de la personne : médiane de sa calibration. */
 export type Reference = Record<keyof Angles, number | null>;
 
@@ -112,4 +146,30 @@ export function referenceOf(captures: StepCapture[]): Reference {
     trunk: median(measured.map((a) => a.trunk)),
     neck: median(measured.flatMap((a) => (a.neck === null ? [] : [a.neck]))),
   };
+}
+
+/**
+ * Image la plus proche des médianes de la posture (sans la transition, avec
+ * angles) : une image qui ressemble à ce que la personne a tenu, pas le
+ * début ou la fin de l'étape. null sans image mesurée.
+ */
+export function representativeOf(
+  captures: StepCapture[],
+  posture: Reference,
+): StepCapture | null {
+  const gap = (a: number | null, m: number | null) =>
+    a === null || m === null ? 0 : Math.abs(a - m);
+  let best: StepCapture | null = null;
+  let bestGap = Infinity;
+  for (const capture of captures) {
+    if (capture.label === 'TRANSITION') continue;
+    const a = anglesOf(capture);
+    if (!a) continue;
+    const total =
+      gap(a.head, posture.head) +
+      gap(a.trunk, posture.trunk) +
+      gap(a.neck, posture.neck);
+    if (total < bestGap) [best, bestGap] = [capture, total];
+  }
+  return best;
 }
