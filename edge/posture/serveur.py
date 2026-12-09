@@ -491,7 +491,7 @@ def que_faire_reponse(code):
 SCHEMA_FILE = """
 CREATE TABLE IF NOT EXISTS messages (
     id INTEGER PRIMARY KEY AUTOINCREMENT,      -- ordre d'envoi
-    chemin TEXT NOT NULL,                      -- /api/analysis-sessions/<id>/events ou /summaries
+    chemin TEXT NOT NULL,                      -- /api/analysis-sessions/<id>/events, /summaries ou /captures
     corps TEXT NOT NULL,                       -- JSON du message (contrat §4)
     depose TEXT NOT NULL                       -- heure de dépôt (ISO, UTC)
 );
@@ -567,7 +567,8 @@ class FileEnvoi:
 
 
 class Envoi:
-    """Envoie au serveur les alertes et les résumés (contrat §4) dans un thread à part.
+    """Envoie au serveur les alertes et les résumés (contrat §4), et les points d'un enregistrement (§9),
+    dans un thread à part.
 
     deposer() écrit le message sur disque (FileEnvoi) et rend la main : la boucle d'analyse n'attend jamais
     le réseau. Les messages partent dans l'ordre ; un message n'est effacé qu'une fois reçu par le serveur

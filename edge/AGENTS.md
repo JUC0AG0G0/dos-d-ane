@@ -14,8 +14,8 @@ Documentation de référence : `docs/poc-raspberry.md` (plan, installation, briq
 
 | Fichier | Rôle |
 |---|---|
-| `posture/` | **le cœur, commun à tous** (paquet) : `camera`, `movenet`, `points` (côté, point complété, présence), `angles`, `regles` (`SEUILS`, `postures()`), `filtre` (`Bocal`, `TempsAssis`), `score` (`Resume`), `mesures` (CSV), `chemins`, `pi`, `serveur` (login, WebSocket : `docs/liaison-serveur.md`) |
-| `poc.py` | la vraie session (§5.5) : bocaux, cadence adaptative, événements (sans fenêtre) |
+| `posture/` | **le cœur, commun à tous** (paquet) : `camera`, `movenet`, `points` (côté, point complété, présence), `angles`, `regles` (`SEUILS`, `postures()`), `filtre` (`Bocal`, `TempsAssis`), `score` (`Resume`), `mesures` (CSV), `enregistrement` (programme d'un enregistrement guidé, étiquette de chaque image), `chemins`, `pi`, `serveur` (login, WebSocket : `docs/liaison-serveur.md`) |
+| `poc.py` | la vraie session (§5.5) : bocaux, cadence adaptative, événements (sans fenêtre) ; en mode service, aussi la session d'enregistrement (`Enregistrement` : programme sans fenêtre, points étiquetés envoyés au serveur, `docs/liaison-serveur.md` §9) |
 | `dos-dane.service` | unité systemd : `poc.py --service` lancé à l'allumage sur le Pi (`docs/poc-raspberry.md` §3.6) |
 | `live.py` | outil de debug avec fenêtre (pas utilisé en session) |
 | `outils/` | outils de mesure sur le Pi : `t2_camera.py`, `t4_modeles.py`, `enregistrer.py` (volontaires), `evaluer.py` (F1), `classifieur.py` (arbre et forêt aléatoire contre les règles, `docs/entrainement-foret.md`), `confiance.py` (images ignorées), `connexion.py` (liaison avec le serveur), `appairer.py` (dev : ajoute le Pi à un compte par email et mot de passe, écrit sa clé), `preparer.py` (code d'étiquette et secret de relève pour l'appairage par code) ; puis `t1_vitesse.py` |
