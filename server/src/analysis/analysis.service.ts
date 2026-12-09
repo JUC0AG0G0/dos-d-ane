@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -14,7 +15,12 @@ import {
   takeWhile,
 } from 'rxjs';
 import type { AuthContext } from '../auth/auth.guard.js';
-import { DeviceType, SessionKind } from '../entities/index.js';
+import {
+  type BodySide,
+  DeviceType,
+  type RecordingLabel,
+  SessionKind,
+} from '../entities/index.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { attached } from './attached.js';
@@ -251,6 +257,20 @@ const conflictFor = (status: AnalysisSessionStatus) =>
 const isUniqueViolation = (error: unknown) =>
   error instanceof Prisma.PrismaClientKnownRequestError &&
   error.code === 'P2002';
+
+/** Étiquettes et étapes : réservées aux captures d'un Pi en enregistrement. */
+const assertNoRecordingFields = (dto: CreateCaptureDto) => {
+  if (
+    dto.clientId !== undefined ||
+    dto.label !== undefined ||
+    dto.side !== undefined ||
+    dto.step !== undefined
+  ) {
+    throw new BadRequestException(
+      'clientId, label, side et step sont réservés aux enregistrements d’un Raspberry Pi',
+    );
+  }
+};
 
 /**
  * Lancée et pas terminée : en cours ou en pause. Pour le Pi, une session en
@@ -817,6 +837,10 @@ export class AnalysisService {
     sessionId: string,
     dto: CreateCaptureDto,
   ): Promise<CaptureDto> {
+    if (auth.kind === 'device') {
+      return this.addRecordingCapture(auth, sessionId, dto);
+    }
+    assertNoRecordingFields(dto);
     const status = await this.sessionStatus(auth.userId, sessionId);
     if (status !== AnalysisSessionStatus.Running) {
       throw conflictFor(status);
@@ -850,10 +874,152 @@ export class AnalysisService {
     return toCapture(capture);
   }
 
+  /**
+   * Capture étiquetée envoyée par un Raspberry Pi (edge/docs/liaison-serveur.md
+   * §9) : seulement dans un enregistrement, sinon 403. Acceptée aussi après la
+   * fin (la file d'envoi du Pi peut avoir du retard). Même clientId : la
+   * capture déjà reçue est renvoyée, sans doublon. L'étape est créée à sa
+   * première capture.
+   */
+  private async addRecordingCapture(
+    auth: AuthContext,
+    sessionId: string,
+    dto: CreateCaptureDto,
+  ): Promise<CaptureDto> {
+    const { clientId, label, step } = dto;
+    if (!clientId || !label || !step || !dto.capturedAt) {
+      throw new BadRequestException(
+        'Capture d’enregistrement incomplète : clientId, capturedAt, label et step sont obligatoires',
+      );
+    }
+    const session = await this.prisma.analysisSession.findFirst({
+      where: { id: sessionId, userId: auth.userId },
+      select: { kind: true, startedAt: true },
+    });
+    if (!session) {
+      throw new NotFoundException('Session introuvable');
+    }
+    if (session.kind !== SessionKind.recording) {
+      throw new ForbiddenException(
+        'Un Raspberry Pi n’envoie des points que dans une session d’enregistrement',
+      );
+    }
+    if (!session.startedAt) {
+      throw conflictFor(AnalysisSessionStatus.Setup);
+    }
+    const deviceId = await this.requestDeviceId(auth);
+    if (dto.deviceId && dto.deviceId !== deviceId) {
+      throw new BadRequestException(
+        'Un Raspberry Pi n’envoie que ses propres captures',
+      );
+    }
+    const deviceSession = await this.prisma.deviceSession.findUnique({
+      where: {
+        analysisSessionId_deviceId: { analysisSessionId: sessionId, deviceId },
+      },
+      select: { id: true },
+    });
+    if (!deviceSession) {
+      throw new ConflictException('Appareil absent de la session');
+    }
+    const key = {
+      deviceSessionId_clientId: { deviceSessionId: deviceSession.id, clientId },
+    };
+    const existing = await this.prisma.capture.findUnique({
+      where: key,
+      select: captureSelect,
+    });
+    if (existing) {
+      return toCapture(existing);
+    }
+    const data = this.captureData(dto);
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return toCapture(
+          await this.createRecordingCapture(
+            sessionId,
+            deviceSession.id,
+            { clientId, label, side: dto.side ?? null, step },
+            data,
+          ),
+        );
+      } catch (error) {
+        if (!isUniqueViolation(error)) {
+          throw error;
+        }
+        // Le même clientId reçu deux fois en même temps : une seule capture.
+        const done = await this.prisma.capture.findUnique({
+          where: key,
+          select: captureSelect,
+        });
+        if (done) {
+          return toCapture(done);
+        }
+        // Sinon, l'étape vient d'être créée par une autre capture : elle
+        // existe maintenant, un second essai la retrouve.
+        if (attempt === 2) {
+          throw error;
+        }
+      }
+    }
+  }
+
+  private createRecordingCapture(
+    sessionId: string,
+    deviceSessionId: string,
+    {
+      clientId,
+      label,
+      side,
+      step,
+    }: {
+      clientId: string;
+      label: RecordingLabel;
+      side: BodySide | null;
+      step: { index: number; label: RecordingLabel };
+    },
+    data: ReturnType<AnalysisService['captureData']>,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      const recordingStep = await tx.recordingStep.upsert({
+        where: {
+          analysisSessionId_index: {
+            analysisSessionId: sessionId,
+            index: step.index,
+          },
+        },
+        create: {
+          analysisSessionId: sessionId,
+          index: step.index,
+          label: step.label,
+        },
+        update: {},
+        select: { id: true, label: true },
+      });
+      if (recordingStep.label !== step.label) {
+        throw new BadRequestException(
+          `L’étape ${step.index} a déjà la consigne ${recordingStep.label}`,
+        );
+      }
+      return tx.capture.create({
+        data: {
+          deviceSessionId,
+          clientId,
+          label,
+          side,
+          stepId: recordingStep.id,
+          ...data,
+        },
+        select: captureSelect,
+      });
+    });
+  }
+
   async addStandaloneCapture(
     auth: AuthContext,
     dto: CreateCaptureDto,
   ): Promise<CaptureDto> {
+    assertNoRecordingFields(dto);
     const deviceId = dto.deviceId ?? (await this.requestDeviceId(auth));
     const device = await this.captureDevice(auth.userId, deviceId);
     // Un appareil dont la session est en pause n'envoie rien, même seul.

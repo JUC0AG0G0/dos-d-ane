@@ -12,11 +12,17 @@ import {
   IsNumber,
   IsOptional,
   IsUUID,
+  Matches,
   Max,
   Min,
   ValidateNested,
 } from 'class-validator';
-import { BodyPart, SessionKind } from '../../entities/index.js';
+import {
+  BodyPart,
+  BodySide,
+  RecordingLabel,
+  SessionKind,
+} from '../../entities/index.js';
 import { AnalysisSessionStatus } from './analysis-responses.dto.js';
 
 /** Filtre de la liste : un état, ou open (en préparation, en cours ou en pause). */
@@ -143,6 +149,30 @@ export class KeypointInputDto {
   confidence?: number;
 }
 
+/** Consignes possibles d'une étape : toutes les étiquettes sauf TRANSITION. */
+const STEP_LABELS = Object.values(RecordingLabel).filter(
+  (label) => label !== RecordingLabel.TRANSITION,
+);
+
+/** Id donné par le Pi : cap_<début du programme>_0001 (lettres, chiffres, _ et -). */
+const CLIENT_ID = /^[A-Za-z0-9_-]{1,64}$/;
+
+export class RecordingStepInputDto {
+  @ApiProperty({ example: 3, minimum: 1, description: 'À partir de 1' })
+  @IsInt({ message: 'Numéro d’étape invalide' })
+  @Min(1, { message: 'Numéro d’étape invalide' })
+  @Max(100, { message: 'Numéro d’étape invalide' })
+  index: number;
+
+  @ApiProperty({
+    enum: STEP_LABELS,
+    enumName: 'RecordingStepLabel',
+    description: 'Consigne de l’étape (jamais TRANSITION)',
+  })
+  @IsIn(STEP_LABELS, { message: 'Consigne d’étape inconnue' })
+  label: RecordingLabel;
+}
+
 export class CreateCaptureDto {
   @ApiPropertyOptional({
     format: 'uuid',
@@ -187,4 +217,45 @@ export class CreateCaptureDto {
   @ValidateNested({ each: true })
   @Type(() => KeypointInputDto)
   keypoints: KeypointInputDto[];
+
+  // Session d'enregistrement seulement (edge/docs/liaison-serveur.md §9) :
+  // obligatoires pour un Raspberry Pi, refusés pour les autres appareils.
+
+  @ApiPropertyOptional({
+    example: 'cap_20261209143000_0001',
+    description:
+      'Enregistrement : id donné par le Pi. Une capture renvoyée ne crée pas de doublon.',
+  })
+  @IsOptional()
+  @Matches(CLIENT_ID, { message: 'clientId invalide' })
+  clientId?: string;
+
+  @ApiPropertyOptional({
+    enum: RecordingLabel,
+    enumName: 'RecordingLabel',
+    description:
+      'Enregistrement : étiquette de l’image (consigne en cours, TRANSITION pendant les 5 premières secondes d’une étape)',
+  })
+  @IsOptional()
+  @IsEnum(RecordingLabel, { message: 'Étiquette inconnue' })
+  label?: RecordingLabel;
+
+  @ApiPropertyOptional({
+    enum: BodySide,
+    enumName: 'BodySide',
+    nullable: true,
+    description: 'Enregistrement : côté vu par la caméra, null si douteux',
+  })
+  @IsOptional()
+  @IsEnum(BodySide, { message: 'Côté inconnu' })
+  side?: BodySide | null;
+
+  @ApiPropertyOptional({
+    type: RecordingStepInputDto,
+    description: 'Enregistrement : étape du programme',
+  })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => RecordingStepInputDto)
+  step?: RecordingStepInputDto;
 }
