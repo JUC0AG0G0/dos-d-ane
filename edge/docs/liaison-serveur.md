@@ -13,8 +13,8 @@ Légende : ✅ en place · 🔜 prévu (étape de la branche `feat/envoi-serveur
 | État en direct, alertes, statut de la session ✅ | serveur → app, site | SSE `GET …/live` (§5) | non : relayés, rien de plus n'est stocké |
 | `heartbeat` 🔜 | Pi → serveur | WebSocket | non |
 | Événements (alertes), résumés ✅ | Pi → serveur | HTTPS POST (§4) | oui |
-| Étape d'un enregistrement `recording:step`, fin `recording:end` 🔜 | Pi → serveur → app | WebSocket puis SSE (§9) | non : dernière étape gardée en mémoire |
-| Points du corps d'un enregistrement 🔜 | Pi → serveur | HTTPS POST (§9) | oui, 6 mois |
+| Étape d'un enregistrement `recording:step`, fin `recording:end` (serveur ✅, Pi 🔜) | Pi → serveur → app | WebSocket puis SSE (§9) | non : dernière étape gardée en mémoire |
+| Points du corps d'un enregistrement (serveur ✅, Pi 🔜) | Pi → serveur | HTTPS POST (§9) | oui, 6 mois |
 
 **Ne sort jamais du Pi** : image, pixels, vidéo, nom ou email de la personne. Les **points du corps (keypoints)** non plus, **sauf en session d'enregistrement**, avec l'accord du volontaire (§9).
 
@@ -103,7 +103,7 @@ Erreur renvoyée par le serveur : `{ "event": "exception", "data": { "status": "
 | `session:stop` | serveur → Pi | `{ "sessionId": "<uuid>" }` | ✅ |
 | `state` | Pi → serveur | voir ci-dessous | ✅ |
 | `heartbeat` | Pi → serveur | température, version, état de la caméra | 🔜 |
-| `recording:step`, `recording:end` | Pi → serveur | étape en cours, fin du programme (seulement en enregistrement : §9) | 🔜 |
+| `recording:step`, `recording:end` | Pi → serveur | étape en cours, fin du programme (seulement en enregistrement : §9) | serveur ✅, Pi 🔜 |
 
 ### Sessions : la base fait foi
 
@@ -198,6 +198,7 @@ data: {"id":"…","clientId":"evt_…_0001","deviceId":"…","type":"FORWARD_HEA
 | `status` | **à l'ouverture**, puis à chaque lancement, pause, reprise, arrêt, suppression | `{ "status": "setup" \| "running" \| "paused" \| "ended" \| "deleted" }` |
 | `state` | à l'ouverture (dernier état connu, s'il y en a un), puis à chaque `state` du Pi (§3) | les champs de `state`, plus `deviceId` et `receivedAt` (heure de réception par le serveur : à préférer à `at` pour juger la fraîcheur) |
 | `alert` | début ou fin d'une alerte du Pi (§4), **une seule fois** même si le Pi la renvoie | l'alerte comme `GET …/events` : `endedAt: null` = elle commence, rempli = elle est finie (avec `durationSeconds`) |
+| `step` | enregistrement seulement (§9) : à l'ouverture (étape en cours, s'il y en a une), puis à chaque `recording:step` du Pi | les champs de `recording:step`, plus `deviceId` |
 | `ping` | toutes les 30 s | vide : garde la connexion ouverte (nginx coupe une réponse muette au bout de 60 s) ; à ignorer |
 
 - **Fin du flux** : après `status` `ended` ou `deleted`, le serveur ferme la connexion. Sur une session déjà terminée, il envoie `status: ended` et ferme tout de suite.
@@ -265,7 +266,7 @@ npx wscat -c ws://localhost:3000/api/devices/ws -H "Authorization: Bearer <acces
 curl -N -H "Authorization: Bearer <accessToken>" http://localhost:3000/api/analysis-sessions/<id>/live
 ```
 
-## 9. Session d'enregistrement 🔜
+## 9. Session d'enregistrement (serveur ✅, Pi et app 🔜)
 
 Session à part, pour récolter des données étiquetées (pourquoi et déroulé : [plan-enregistrement.md](plan-enregistrement.md)). Le Pi déroule le programme d'`enregistrer.py` sans fenêtre et envoie les points de chaque image avec la consigne en cours ; l'app n'affiche que la consigne. **Pas d'analyse de posture** : ni `state`, ni alertes, ni résumés.
 

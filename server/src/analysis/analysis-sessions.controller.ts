@@ -140,7 +140,7 @@ export class AnalysisSessionsController {
   @ApiOperation({
     summary: 'Suit une session en direct (Server-Sent Events)',
     description:
-      'Flux text/event-stream. À l’ouverture : event: status (setup, running, paused, ended) puis le dernier état du Pi. Ensuite : chaque état (event: state), chaque début ou fin d’alerte (event: alert, endedAt null au début), chaque changement de statut, et event: ping toutes les 30 s. Le flux se ferme après status ended ou deleted. Jamais stocké. EventSource n’envoie pas d’en-tête Authorization : lire le flux avec fetch.',
+      'Flux text/event-stream. À l’ouverture : event: status (setup, running, paused, ended) puis le dernier état du Pi. Ensuite : chaque état (event: state), chaque début ou fin d’alerte (event: alert, endedAt null au début), en enregistrement chaque nouvelle étape (event: step, aussi à l’ouverture), chaque changement de statut, et event: ping toutes les 30 s. Le flux se ferme après status ended ou deleted. Jamais stocké. EventSource n’envoie pas d’en-tête Authorization : lire le flux avec fetch.',
   })
   @ApiOkResponse({ description: 'Flux d’événements' })
   @ApiNotFoundResponse({ description: 'Session introuvable' })

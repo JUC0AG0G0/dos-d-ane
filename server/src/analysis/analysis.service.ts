@@ -697,26 +697,55 @@ export class AnalysisService {
           : 'Session déjà terminée',
       );
     }
+    await this.finish(id);
+    return this.detail(userId, id);
+  }
+
+  /**
+   * Fin du programme d'enregistrement annoncée par le Pi (`recording:end`) :
+   * la session s'arrête comme avec stop. Seulement l'enregistrement en cours
+   * de cet appareil ; sinon false (déjà arrêté par la personne, par exemple).
+   */
+  async endRecording(deviceId: string, sessionId: string): Promise<boolean> {
+    const running = await this.runningSession(deviceId);
+    if (running?.id !== sessionId || running.kind !== SessionKind.recording) {
+      return false;
+    }
+    await this.finish(sessionId);
+    return true;
+  }
+
+  /**
+   * Termine une session en cours ou en pause et prévient Pi et écrans. Une
+   * seule fois, même si la personne et le Pi l'arrêtent en même temps.
+   */
+  private async finish(id: string): Promise<void> {
     const deviceIds = await this.openDeviceIds(id);
     const endedAt = new Date();
-    await this.prisma.$transaction([
-      this.prisma.analysisSession.update({
-        where: { id },
+    const ended = await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.analysisSession.updateMany({
+        where: { id, endedAt: null },
         data: { endedAt },
-      }),
-      this.prisma.deviceSession.updateMany({
+      });
+      if (count === 0) {
+        return false;
+      }
+      await tx.deviceSession.updateMany({
         where: { analysisSessionId: id, endedAt: null },
         data: { endedAt },
-      }),
-      this.prisma.analysisSessionPause.updateMany({
+      });
+      await tx.analysisSessionPause.updateMany({
         where: { analysisSessionId: id, endedAt: null },
         data: { endedAt },
-      }),
-    ]);
+      });
+      return true;
+    });
+    if (!ended) {
+      return;
+    }
     this.notify(deviceIds, 'session:stop', id);
     this.liveStates.clear(id);
     this.announce(id, AnalysisSessionStatus.Ended);
-    return this.detail(userId, id);
   }
 
   async remove(userId: string, id: string): Promise<void> {

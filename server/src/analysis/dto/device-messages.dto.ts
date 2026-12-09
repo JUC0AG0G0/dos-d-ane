@@ -3,11 +3,20 @@ import {
   IsInt,
   IsISO8601,
   IsNumber,
+  IsString,
   IsUUID,
   Max,
+  MaxLength,
   Min,
+  MinLength,
   ValidateIf,
 } from 'class-validator';
+import { RecordingLabel } from '../../entities/index.js';
+
+/** Consignes possibles d'une étape : toutes les étiquettes sauf TRANSITION. */
+const STEP_LABELS = Object.values(RecordingLabel).filter(
+  (label) => label !== RecordingLabel.TRANSITION,
+);
 
 /** Posture vue sur l'image (vue de profil, audit §8) ; null si l'image n'est pas jugée. */
 export const LIVE_POSTURES = [
@@ -68,4 +77,55 @@ export class LiveStateDto {
   @Min(0)
   @Max(100)
   score: number | null;
+}
+
+/**
+ * Étape en cours d'un enregistrement (message `recording:step`, contrat
+ * edge/docs/liaison-serveur.md §9), envoyée par le Pi à chaque nouvelle étape.
+ * Relayée à l'app (flux /live, event step), jamais stockée.
+ */
+export class RecordingStepMessageDto {
+  @IsUUID('all', { message: 'sessionId invalide' })
+  sessionId: string;
+
+  /** Numéro de l'étape, à partir de 1. */
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  index: number;
+
+  /** Nombre d'étapes du programme. */
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  total: number;
+
+  @IsIn(STEP_LABELS, { message: 'label inconnu' })
+  label: RecordingLabel;
+
+  /** Consigne affichée en grand dans l'app. */
+  @IsString()
+  @MinLength(1)
+  @MaxLength(200)
+  instruction: string;
+
+  /** Fin de l'étape (ISO 8601) : l'app en déduit le compte à rebours. */
+  @IsISO8601(
+    { strict: true },
+    { message: 'endsAt doit être une date ISO 8601' },
+  )
+  endsAt: string;
+
+  /** Consigne suivante, annoncée 5 s avant la fin ; null à la dernière étape. */
+  @ValidateIf((_, value) => value !== null)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(200)
+  next: string | null;
+}
+
+/** Fin du programme d'enregistrement (message `recording:end`) : le serveur arrête la session. */
+export class RecordingEndMessageDto {
+  @IsUUID('all', { message: 'sessionId invalide' })
+  sessionId: string;
 }

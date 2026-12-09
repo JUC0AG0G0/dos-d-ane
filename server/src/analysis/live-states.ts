@@ -1,7 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { Observable, Subject } from 'rxjs';
 import type { AnalysisSessionStatus } from './dto/analysis-responses.dto.js';
-import type { LiveStateDto } from './dto/device-messages.dto.js';
+import type {
+  LiveStateDto,
+  RecordingStepMessageDto,
+} from './dto/device-messages.dto.js';
 import type { PostureEventDto } from './dto/posture-results.dto.js';
 
 /** Un Pi envoie au plus une image toutes les 2 s : plus souvent, les états sont ignorés. */
@@ -13,9 +16,16 @@ export interface LiveState extends LiveStateDto {
   receivedAt: Date;
 }
 
+/** Étape en cours d'un enregistrement, telle qu'envoyée par le Pi. */
+export interface LiveStep extends RecordingStepMessageDto {
+  deviceId: string;
+}
+
 /** Message relayé aux écrans qui suivent une session en direct (SSE). */
 export type LiveMessage =
   | { type: 'state'; data: LiveState }
+  /** Enregistrement : nouvelle étape (consigne, fin, consigne suivante). */
+  | { type: 'step'; data: LiveStep }
   /** Début (endedAt null) ou fin d'une alerte, une seule fois même si le Pi la renvoie. */
   | { type: 'alert'; data: PostureEventDto }
   /** Statut de la session : à l'ouverture du flux, puis à chaque changement. */
@@ -29,12 +39,14 @@ export const isFinal = (message: LiveMessage) =>
   (message.data.status === 'ended' || message.data.status === 'deleted');
 
 /**
- * Dernier état en direct de chaque session en cours, en mémoire seulement
- * (jamais stocké, audit §7.2), relayé aux écrans qui suivent la session.
+ * Dernier état en direct de chaque session en cours, et dernière étape de
+ * chaque enregistrement, en mémoire seulement (jamais stockés, audit §7.2),
+ * relayés aux écrans qui suivent la session.
  */
 @Injectable()
 export class LiveStates {
   private readonly bySession = new Map<string, LiveState>();
+  private readonly stepBySession = new Map<string, LiveStep>();
   private readonly lastByDevice = new Map<string, number>();
   /** Un flux par session suivie, supprimé quand plus personne ne la suit. */
   private readonly feeds = new Map<string, Subject<LiveMessage>>();
@@ -52,6 +64,13 @@ export class LiveStates {
     return true;
   }
 
+  /** Garde la nouvelle étape d'un enregistrement et la relaie (une par étape : pas de limite). */
+  setStep(deviceId: string, step: RecordingStepMessageDto) {
+    const live = { ...step, deviceId };
+    this.stepBySession.set(step.sessionId, live);
+    this.publish(step.sessionId, { type: 'step', data: live });
+  }
+
   /** Relaie un message à ceux qui suivent la session (personne : rien). */
   publish(sessionId: string, message: LiveMessage) {
     this.feeds.get(sessionId)?.next(message);
@@ -61,12 +80,19 @@ export class LiveStates {
     return this.bySession.get(sessionId);
   }
 
-  /** Suit une session : le dernier état connu tout de suite, puis chaque nouveau. */
+  /**
+   * Suit une session : le dernier état connu et l'étape en cours tout de
+   * suite, puis chaque nouveau.
+   */
   watch(sessionId: string): Observable<LiveMessage> {
     return new Observable<LiveMessage>((subscriber) => {
       const last = this.bySession.get(sessionId);
       if (last) {
         subscriber.next({ type: 'state', data: last });
+      }
+      const step = this.stepBySession.get(sessionId);
+      if (step) {
+        subscriber.next({ type: 'step', data: step });
       }
       let feed = this.feeds.get(sessionId);
       if (!feed) {
@@ -85,6 +111,7 @@ export class LiveStates {
 
   clear(sessionId: string) {
     this.bySession.delete(sessionId);
+    this.stepBySession.delete(sessionId);
   }
 
   forgetDevice(deviceId: string) {
