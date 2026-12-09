@@ -18,8 +18,9 @@ Légende : ✅ fait · 🔜 à faire.
 |---|---|---|
 | Qui | tout utilisateur | volontaire qui a **coché son accord** |
 | But | détecter les mauvaises postures | constituer des données étiquetées |
-| Ce qui part au serveur | état en direct, alertes, résumés ; **aucun point du corps** | **les 17 points + l'étiquette** de chaque image, en plus |
-| Identité dans les données | le compte | un **pseudonyme** (P05…) |
+| Ce qui part au serveur | état en direct, alertes, résumés ; **aucun point du corps** | **les 17 points + l'étiquette** de chaque image, et l'étape en cours ; **pas d'analyse de posture** (ni état en direct, ni alertes, ni résumés) |
+| Ce que voit la personne | sa posture, ses alertes, son score | seulement la consigne et le compte à rebours |
+| Identité dans les données | le compte | un **pseudonyme** (P05…), recopié sur la session : il reste si le compte est supprimé |
 | Conservation | celle du compte | **6 mois**, puis suppression |
 
 Les deux ne se mélangent jamais : une session normale n'envoie toujours aucun point, et le serveur le vérifie aussi (§4).
@@ -31,18 +32,23 @@ Les deux ne se mélangent jamais : une session normale n'envoie toujours aucun p
 3. Le Pi déroule le programme d'`enregistrer.py`, sans fenêtre : 2 min de travail normal (calibration), puis chaque posture 30 s dans un ordre tiré au hasard, avec 15 s de retour à la normale entre deux. Environ 5 min en tout, 3 images par seconde.
 4. À chaque image, le Pi :
    - calcule les 17 points (l'image n'existe qu'en mémoire, comme toujours) ;
-   - envoie les points avec l'**étiquette de l'étape en cours** (`FORWARD_HEAD`, `GOOD`…), par la file d'envoi déjà faite (SQLite, renvoi après coupure, sans doublon) ;
-   - envoie l'**étape en cours** (consigne, temps restant) dans le direct, que l'app affiche en grand.
-5. À la fin, l'enregistrement apparaît côté admin, « à vérifier ».
+   - envoie les points avec l'**étiquette de l'étape en cours** (`FORWARD_HEAD`, `GOOD`…) en **HTTPS POST**, par la file d'envoi déjà faite (SQLite, renvoi après coupure, sans doublon).
+5. À chaque nouvelle étape, le Pi envoie l'**étape** (consigne, heure de fin, consigne suivante) par la WebSocket ; le serveur la relaie dans le flux `/live`, et l'app l'affiche en grand avec le compte à rebours. Une dizaine de messages en tout.
+6. À la fin du programme, le Pi l'annonce et le serveur arrête la session ; l'enregistrement apparaît côté admin, « à vérifier ».
+
+**Pourquoi les points passent en POST et pas par la WebSocket** (décidé le 09/12/2026) : ce qui part par la WebSocket est perdu pendant une coupure, et le serveur y ignore plus d'un message par 0,5 s et par appareil (à 3 images par seconde, deux tiers des points seraient jetés). La file d'envoi garde chaque message sur le disque du Pi jusqu'à sa réception, même après un redémarrage. C'est la règle de l'[audit](Audit_technique_final_Fil_Rouge_Master_UHA_4_0_v3.md) §7.2 : WebSocket pour les commandes et le direct, POST pour ce qui est stocké.
+
+Contrat exact (champs, codes de réponse, messages) : [liaison-serveur.md](liaison-serveur.md) §9.
 
 **C'est le Pi qui mène le déroulé** : l'étiquette d'une image doit être la consigne affichée à ce moment-là, donc une seule horloge décide du changement d'étape. L'app ne fait qu'afficher ce que le Pi annonce. Comme dans `enregistrer.py`, l'étape suivante est annoncée 5 s avant, et les 5 premières secondes de chaque étape sont étiquetées `TRANSITION` (la personne bouge encore).
 
 ```text
 App : « Démarrer un enregistrement » (accord coché)
-  → serveur : session ENREGISTREMENT → session:start
-  → Pi : déroulé d'enregistrer.py, sans fenêtre
-       ├─ chaque image : 17 points + étiquette → serveur (file d'envoi)
-       └─ étape en cours → WebSocket → flux /live → app (consigne, compte à rebours)
+  → serveur : session ENREGISTREMENT, pseudonyme → session:start (kind: recording)
+  → Pi : déroulé d'enregistrer.py, sans fenêtre, sans analyse de posture
+       ├─ chaque image : 17 points + étiquette → HTTPS POST (file d'envoi) → serveur
+       ├─ chaque étape : recording:step → WebSocket → flux /live → app (consigne, compte à rebours)
+       └─ fin : recording:end → le serveur arrête la session
   → site admin : vérifier chaque étape (valider / retirer)
   → export CSV des étapes validées → entraînement de la forêt
 ```
@@ -59,6 +65,9 @@ App : « Démarrer un enregistrement » (accord coché)
 - **Les angles ne sont pas stockés** : on les recalcule à l'entraînement avec le même code que le Pi (`posture/angles.py`). Une seule façon de les calculer, et un nouvel angle peut être essayé sur les anciennes données sans réenregistrer personne.
 - Le Pi ne peut envoyer des points **que** dans une session d'enregistrement : ailleurs, le serveur répond `403`. La règle « aucun point en session normale » est ainsi vérifiée des deux côtés.
 - L'export pour l'entraînement est pseudonymisé, téléchargé par l'admin seulement, jamais commité, supprimé après usage.
+- **Suppression du compte** (RGPD, en place depuis le 09/12/2026) : les sessions sont gardées, détachées du compte et de ses appareils (`userId`, `deviceId` à `null`). Le pseudonyme est donc **recopié sur la session d'enregistrement** : sans lui, on ne saurait plus quelles données viennent de la même personne, ce que demande l'évaluation « une personne mise de côté » du classifieur. Les routes admin (R5) doivent accepter ces sessions détachées : `attached()` (`server/src/analysis/attached.ts`) lève une erreur dessus.
+- **Durée** : 6 mois, mais jamais au-delà de la date limite de la politique de confidentialité (1er août 2027 aujourd'hui).
+- **Accord** : en plus du consentement à la politique, obligatoire pour tous depuis le 09/12/2026. Il porte sur un usage précis (points du corps envoyés pour entraîner l'IA), donc il se coche à chaque enregistrement. La politique de confidentialité devra décrire l'enregistrement ; attention, changer `CONSENT_VERSION` (`server/src/consent/consent.ts`) redemande l'accord à tous et **bloque aussi leurs Pi** (`403 CONSENT_REQUIRED`, que le Pi ne gère pas encore).
 
 ## 5. Annotation : l'étiquette vient de la consigne, l'admin vérifie
 
@@ -124,10 +133,10 @@ Temps 1 fait le 08/12/2026 : la forêt entraînée sur les 4 volontaires du term
 
 | Étape | Où | Contenu | Fini quand |
 |---|---|---|---|
-| R0 🔜 | doc | ce plan validé par l'équipe (§8) ; contrat exact (type de session, champs, message d'étape, route des points) dans [liaison-serveur.md](liaison-serveur.md) | l'équipe est d'accord, contrat écrit |
-| R1 🔜 | serveur | type de session (normale / enregistrement), accord et pseudonyme, étiquette et côté sur `captures`, statut des étapes ; points d'un Pi refusés (`403`) hors enregistrement | un Pi envoie des points dans un enregistrement, et se fait refuser dans une session normale |
-| R2 🔜 | Pi | mode enregistrement dans `poc.py --service` : déroulé d'`enregistrer.py` sans fenêtre, points envoyés par la file d'envoi | un enregistrement lancé depuis le site arrive complet au serveur, même avec une coupure |
-| R3 🔜 | Pi → app | l'étape en cours (consigne, étiquette, temps restant) dans le flux `/live` | la consigne change à la seconde près dans le flux |
+| R0 ✅ | doc | ce plan validé par l'équipe (§8) ; contrat exact écrit le 09/12/2026 : [liaison-serveur.md](liaison-serveur.md) §9 | l'équipe est d'accord, contrat écrit |
+| R1 🔜 | serveur | type de session (`kind`), accord et pseudonyme (recopié sur la session), étiquette, côté, étape et `clientId` sur `captures`, table des étapes avec leur statut ; points d'un Pi refusés (`403`) hors enregistrement, acceptés après la fin de l'enregistrement ; pause refusée | un Pi envoie des points dans un enregistrement, et se fait refuser dans une session normale |
+| R2 🔜 | Pi | mode enregistrement dans `poc.py --service` : déroulé d'`enregistrer.py` sans fenêtre ni analyse de posture (programme sorti dans `posture/`), points envoyés par la file d'envoi | un enregistrement lancé depuis le site arrive complet au serveur, même avec une coupure |
+| R3 🔜 | Pi → app | `recording:step` et `recording:end` par la WebSocket ; le serveur relaie l'étape dans le flux `/live` (`step`) et arrête la session à la fin | la consigne change à la seconde près dans le flux |
 | R4 🔜 | app | écran « Enregistrement » : à quoi servent les données, accord, consigne en grand, compte à rebours | un volontaire s'enregistre seul, sans opérateur ni SSH |
 | R5 🔜 | site admin | liste des enregistrements, squelettes et courbes par étape, valider / retirer, export CSV des étapes validées | un enregistrement est vérifié en une minute et exporté |
 | R6 🔜 | IA | forêt entraînée sur l'export + les CSV du terminal, comparée aux règles | résultats dans la fiche de [poc-raspberry.md](poc-raspberry.md) §7 et dans le rapport |
@@ -137,5 +146,6 @@ Temps 1 fait le 08/12/2026 : la forêt entraînée sur les 4 volontaires du term
 - ✅ **Le principe** (08/12/2026) : des points du corps sur le serveur, mais seulement en session d'enregistrement, avec accord ; l'audit §12 est mis à jour.
 - ✅ **La durée de conservation** (08/12/2026) : 6 mois, puis suppression.
 - ✅ **Le pseudonyme** (08/12/2026) : créé par le serveur au premier enregistrement d'un compte, jamais tapé.
+- ✅ **Le transport** (09/12/2026) : points en HTTPS POST par la file d'envoi, étape par la WebSocket puis le flux `/live` ; pas d'analyse de posture pendant un enregistrement (§3).
 - ✅ **L'écran de l'app** (R4) : fait par Artem, comme le reste de la chaîne (serveur, Pi, site).
 - 🔜 Au passage : les sessions du **téléphone** envoient déjà des points au serveur (captures) ; à mettre en cohérence avec l'audit en même temps.
