@@ -23,6 +23,13 @@ export const sessionsService = {
   /** Nouvelle session en préparation, sans appareil. */
   create: () =>
     http.post<SessionDetail>(R.sessions(), { deviceIds: [] as string[] }),
+  /** Session d'enregistrement avec un seul Raspberry Pi, après l'accord du volontaire. */
+  createRecording: (deviceId: string) =>
+    http.post<SessionDetail>(R.sessions(), {
+      deviceIds: [deviceId],
+      kind: 'recording',
+      recordingConsent: true,
+    }),
   start: (id: string) => http.post<SessionDetail>(R.start(id)),
   pause: (id: string) => http.post<SessionDetail>(R.pause(id)),
   resume: (id: string) => http.post<SessionDetail>(R.resume(id)),

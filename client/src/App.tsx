@@ -78,6 +78,10 @@ const RegisterPage = lazyPage(
   () => import('@/pages/RegisterPage'),
   'RegisterPage',
 );
+const RecordingPage = lazyPage(
+  () => import('@/pages/RecordingPage'),
+  'RecordingPage',
+);
 const SessionPage = lazyPage(
   () => import('@/pages/SessionPage'),
   'SessionPage',
@@ -109,6 +113,7 @@ const router = createBrowserRouter([
             children: [
               { path: '/', element: <HomePage /> },
               { path: '/sessions', element: <SessionsPage /> },
+              { path: '/sessions/enregistrement', element: <RecordingPage /> },
               { path: '/sessions/:id', element: <SessionPage /> },
               { path: '/settings/:tab?', element: <SettingsPage /> },
               {

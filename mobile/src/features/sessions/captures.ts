@@ -93,13 +93,14 @@ const COU = 34;
  * Silhouette de la mascotte assise. Le tronc (`troncDegres` : 0 = droit,
  * positif = penché en avant, négatif = avachi) et le cou (`couDegres` : 90 =
  * oreille au-dessus de l'épaule, moins = tête en avant) viennent de la mesure ;
- * jambes et bras ne donnent que la forme, à une place fixe.
+ * jambes et bras ne donnent que la forme, à une place fixe. `avanceHanche` :
+ * fesses avancées sur l'assise (posture d'exemple « allongé dans la chaise »).
  */
-export function silhouette(troncDegres: number, couDegres: number) {
+export function silhouette(troncDegres: number, couDegres: number, avanceHanche = 0) {
   const rad = (d: number) => (d * Math.PI) / 180;
   const t = rad(Math.max(-60, Math.min(60, troncDegres)));
   const c = rad(Math.max(0, Math.min(150, couDegres)));
-  const hanche = MASCOTTE.hanche;
+  const hanche = { x: MASCOTTE.hanche.x + avanceHanche, y: MASCOTTE.hanche.y };
   const epaule = { x: hanche.x + TRONC * Math.sin(t), y: hanche.y - TRONC * Math.cos(t) };
   const oreille = { x: epaule.x + COU * Math.cos(c), y: epaule.y - COU * Math.sin(c) };
   const genou = { x: hanche.x + 78, y: hanche.y + 4 };

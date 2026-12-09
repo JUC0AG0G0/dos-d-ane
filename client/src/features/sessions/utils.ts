@@ -1,5 +1,6 @@
 import { Cpu, Monitor, Smartphone, type LucideIcon } from 'lucide-react';
 import type {
+  RecordingLabel,
   BodyPart,
   Keypoint,
   LiveColor,
@@ -99,6 +100,8 @@ export const isSingleCapture = (session: SessionSummary | SessionDetail) =>
  * sinon ou en plus. « 78 % · 3 alertes », « 1 058 captures ».
  */
 export function sessionResult(session: SessionSummary) {
+  if (session.kind === 'recording')
+    return plural(session.captureCount, 'image');
   const hasPi = session.devices.some((d) => d.type === 'raspberry');
   const parts: string[] = [];
   if (hasPi) {
@@ -119,7 +122,7 @@ export const deviceResult = (device: SessionDeviceSummary) =>
 
 /** « Session du 15 oct. 2026 » ou « Capture du 15 oct. 2026 ». */
 export const sessionTitle = (session: SessionSummary | SessionDetail) =>
-  `${isSingleCapture(session) ? 'Capture' : 'Session'} du ${formatDay(
+  `${session.kind === 'recording' ? 'Enregistrement' : isSingleCapture(session) ? 'Capture' : 'Session'} du ${formatDay(
     session.startedAt ?? session.createdAt,
   )}`;
 
@@ -446,3 +449,13 @@ export function detectionSentence(keypoints: Keypoint[]) {
   const participle = `caché${feminine ? 'e' : ''}${isPlural ? 's' : ''}`;
   return `${base} : ${list} ${isPlural ? 'sont' : 'est'} ${participle}`;
 }
+
+/** Nom de chaque consigne, sous la mascotte et au-dessus de la consigne. */
+export const RECORDING_LABELS: Record<RecordingLabel, string> = {
+  CALIBRATION: 'Travail normal',
+  GOOD: 'Retour à la normale',
+  FORWARD_HEAD: 'Tête en avant',
+  TRUNK_FORWARD: 'Buste penché en avant',
+  TRUNK_BACKWARD: 'Allongé dans la chaise',
+  NECK_FLEXION: 'Regard sur le téléphone',
+};

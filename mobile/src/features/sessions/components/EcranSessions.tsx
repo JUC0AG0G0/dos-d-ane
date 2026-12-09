@@ -113,15 +113,20 @@ function CarteSessionPi({ session }: { session: SessionSummary }) {
   const pi = session.devices.find((d) => d.type === 'raspberry');
   const debut = Date.parse(session.startedAt ?? '');
   const jour = libellePeriode('jour', new Date(debut));
-  const alertes = `${session.alertCount} alerte${session.alertCount > 1 ? 's' : ''}`;
+  const enregistrement = session.kind === 'recording';
+  const resultat = enregistrement
+    ? `Enregistrement · ${session.captureCount} image${session.captureCount > 1 ? 's' : ''}`
+    : `${session.alertCount} alerte${session.alertCount > 1 ? 's' : ''}`;
   return (
     <Pressable
       onPress={() =>
-        pi &&
-        router.push({
-          pathname: '/session-pi',
-          params: { piId: pi.id, nom: pi.name, sessionId: session.id },
-        })
+        enregistrement
+          ? router.push({ pathname: '/enregistrement', params: { sessionId: session.id } })
+          : pi &&
+            router.push({
+              pathname: '/session-pi',
+              params: { piId: pi.id, nom: pi.name, sessionId: session.id },
+            })
       }
       style={({ pressed }) => pressed && styles.appuye}
       accessibilityRole="button"
@@ -135,14 +140,16 @@ function CarteSessionPi({ session }: { session: SessionSummary }) {
             {session.endedAt ? ` – ${formaterHeure(Date.parse(session.endedAt))}` : ''} ·{' '}
             {formaterDuree(session.durationSeconds ?? 0)}
           </Text>
-          <Pastille texte={`${pi?.name ?? 'Raspberry Pi'} · ${alertes}`} />
+          <Pastille texte={`${pi?.name ?? 'Raspberry Pi'} · ${resultat}`} />
         </View>
-        <View style={styles.score}>
-          <Text style={styles.pourcentage}>
-            {session.score === null ? '—' : `${session.score} %`}
-          </Text>
-          <Text style={styles.scoreLibelle}>bonne posture</Text>
-        </View>
+        {enregistrement ? null : (
+          <View style={styles.score}>
+            <Text style={styles.pourcentage}>
+              {session.score === null ? '—' : `${session.score} %`}
+            </Text>
+            <Text style={styles.scoreLibelle}>bonne posture</Text>
+          </View>
+        )}
         <IconeChevron couleur={couleurs.ongletInactif} />
       </Carte>
     </Pressable>

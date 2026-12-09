@@ -4,14 +4,14 @@ import { ApiError } from '@/services/http';
 
 import { fusionnerAlertes } from '../bilan';
 import { sessionsService } from '../services/sessions.service';
-import type { LiveState, LiveStatus, PostureEvent } from '../types/sessions.types';
+import type { LiveState, LiveStatus, LiveStep, PostureEvent } from '../types/sessions.types';
 
 const ATTENTE_MIN_MS = 1000;
 const ATTENTE_MAX_MS = 30 * 1000;
 
 /**
- * Suit une session sur un Pi en direct (flux /live) : dernier état du Pi et
- * alertes. Se reconnecte seul après une coupure (1 s, puis doublé jusqu'à
+ * Suit une session sur un Pi en direct (flux /live) : dernier état du Pi,
+ * alertes, et étape en cours d'un enregistrement. Se reconnecte seul après une coupure (1 s, puis doublé jusqu'à
  * 30 s) ; à chaque connexion, relit les alertes enregistrées, car le flux ne
  * rejoue pas celles passées pendant la coupure. `surStatut` : pause, reprise
  * ou fin annoncées par le serveur (depuis ce téléphone ou le site).
@@ -23,6 +23,7 @@ export function useDirect(
 ) {
   const [etat, setEtat] = useState<LiveState | null>(null);
   const [alertes, setAlertes] = useState<PostureEvent[]>([]);
+  const [etape, setEtape] = useState<LiveStep | null>(null);
   const [connecte, setConnecte] = useState(false);
   const rappel = useRef(surStatut);
   useEffect(() => {
@@ -53,6 +54,7 @@ export function useDirect(
         // En pause, le Pi éteint sa webcam : son dernier état n'est plus vrai.
         if (statut !== 'running') setEtat(null);
         finie = statut === 'ended' || statut === 'deleted';
+        if (finie) setEtape(null);
         void relireAlertes();
         rappel.current(statut);
       } else if (event === 'state') {
@@ -60,6 +62,8 @@ export function useDirect(
       } else if (event === 'alert') {
         const alerte = JSON.parse(data) as PostureEvent;
         setAlertes((toutes) => fusionnerAlertes(toutes, [alerte]));
+      } else if (event === 'step') {
+        setEtape(JSON.parse(data) as LiveStep);
       }
     };
 
@@ -82,5 +86,5 @@ export function useDirect(
     return () => controleur.abort();
   }, [sessionId, actif]);
 
-  return { etat, alertes, connecte };
+  return { etat, alertes, etape, connecte };
 }

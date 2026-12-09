@@ -1,4 +1,10 @@
-import { Activity, ChevronRight, CircleAlert, Play } from 'lucide-react';
+import {
+  Activity,
+  ChevronRight,
+  CircleAlert,
+  CircleDot,
+  Play,
+} from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { LoadState } from '@/components/LoadState';
 import { PageHeader } from '@/components/PageHeader';
@@ -137,7 +143,17 @@ export function SessionsView() {
     <PageHeader
       title="Mes sessions"
       description="Préparez, suivez et retrouvez vos sessions d’analyse de posture."
-      actions={<NewSessionButton />}
+      actions={
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" asChild>
+            <Link to="/sessions/enregistrement">
+              <CircleDot />
+              Enregistrement
+            </Link>
+          </Button>
+          <NewSessionButton />
+        </div>
+      }
     />
   );
 
