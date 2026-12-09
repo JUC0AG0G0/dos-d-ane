@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { BodyPart, DeviceType } from '../../entities/index.js';
+import { BodyPart, DeviceType, SessionKind } from '../../entities/index.js';
 
 export const AnalysisSessionStatus = {
   Setup: 'setup',
@@ -43,6 +43,14 @@ export class SessionDeviceSummaryDto {
 export class AnalysisSessionSummaryDto {
   @ApiProperty({ format: 'uuid' })
   id: string;
+
+  @ApiProperty({
+    enum: SessionKind,
+    enumName: 'SessionKind',
+    description:
+      'normal : analyse de posture ; recording : session d’enregistrement (consignes, pas d’analyse)',
+  })
+  kind: SessionKind;
 
   @ApiProperty({
     enum: Object.values(AnalysisSessionStatus),

@@ -9,4 +9,6 @@ export class User extends TimestampedEntity implements UserRow {
   role: Role;
   consentedAt: Date | null;
   consentVersion: string | null;
+  /** Donné au premier enregistrement (P05…). */
+  pseudonym: string | null;
 }

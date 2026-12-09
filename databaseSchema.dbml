@@ -27,6 +27,32 @@ Enum BodyPart {
   right_ankle
 }
 
+Enum SessionKind {
+  normal [note: 'Analyse de posture : aucun point du corps envoyé par un Pi']
+  recording [note: 'Session d enregistrement : points étiquetés (edge/docs/liaison-serveur.md §9)']
+}
+
+Enum RecordingLabel {
+  CALIBRATION
+  GOOD
+  FORWARD_HEAD
+  TRUNK_FORWARD
+  TRUNK_BACKWARD
+  NECK_FLEXION
+  TRANSITION [note: '5 premières secondes d une étape ; jamais la consigne d une étape']
+}
+
+Enum StepStatus {
+  to_check
+  validated
+  removed [note: 'Captures supprimées tout de suite']
+}
+
+Enum BodySide {
+  left
+  right
+}
+
 Table users {
   id uuidv7 [pk, default: `uuidv7()`]
   email string [not null, unique, note: 'Stocké en minuscules']
@@ -35,6 +61,7 @@ Table users {
   role Role [not null, default: 'user']
   consentedAt timestamptz [note: 'Acceptation de la politique ; null : consentement à donner']
   consentVersion string [note: 'Version acceptée (CONSENT_VERSION) ; null ssi consentedAt null']
+  pseudonym string [unique, note: 'P05, P06… (séquence pseudonymSeq) donné au premier enregistrement ; null avant']
   createdAt timestamptz [not null, default: `now()`]
   updatedAt timestamptz [not null, default: `now()`]
 
@@ -95,6 +122,9 @@ Table authSessions {
 Table analysisSessions {
   id uuidv7 [pk, default: `uuidv7()`]
   userId uuidv7 [note: 'null : compte supprimé, session gardée anonyme']
+  kind SessionKind [not null, default: 'normal']
+  recordingConsentAt timestamptz [note: 'Accord du volontaire ; renseigné ssi kind = recording']
+  pseudonym string [note: 'Copie du pseudonyme du compte, gardée après sa suppression ; renseigné ssi kind = recording']
   startedAt timestamptz [note: 'null : en préparation ; endedAt null : en cours (en pause si une pause est ouverte) ; sinon terminée']
   endedAt timestamptz
   createdAt timestamptz [not null, default: `now()`]
@@ -133,16 +163,38 @@ Table deviceSessions {
   }
 }
 
+Table recordingSteps {
+  id uuidv7 [pk, default: `uuidv7()`]
+  analysisSessionId uuidv7 [not null]
+  index int [not null, note: 'À partir de 1']
+  label RecordingLabel [not null, note: 'Consigne de l étape, jamais TRANSITION']
+  status StepStatus [not null, default: 'to_check']
+  createdAt timestamptz [not null, default: `now()`]
+  updatedAt timestamptz [not null, default: `now()`]
+
+  indexes {
+    (analysisSessionId, index) [unique]
+  }
+
+  Note: 'Étape du programme d un enregistrement, créée à sa première capture ; début et fin déduits de ses captures'
+}
+
 Table captures {
   id uuidv7 [pk, default: `uuidv7()`]
   deviceSessionId uuidv7 [not null]
+  clientId string [note: 'Enregistrement : id donné par le Pi (pas de doublon) ; clientId, label et stepId renseignés ensemble']
   capturedAt timestamptz [not null]
   imageWidth int [not null, note: 'pixels, > 0']
   imageHeight int [not null, note: 'pixels, > 0']
+  label RecordingLabel [note: 'Enregistrement : étiquette de l image']
+  side BodySide [note: 'Enregistrement : côté vu ; null si douteux']
+  stepId uuidv7 [note: 'Enregistrement : étape du programme']
   createdAt timestamptz [not null, default: `now()`]
 
   indexes {
     (deviceSessionId, capturedAt)
+    (deviceSessionId, clientId) [unique]
+    stepId
   }
 }
 
@@ -305,7 +357,9 @@ Ref: analysisSessions.userId > users.id [delete: set null]
 Ref: analysisSessionPauses.analysisSessionId > analysisSessions.id [delete: cascade]
 Ref: deviceSessions.analysisSessionId > analysisSessions.id [delete: cascade]
 Ref: deviceSessions.deviceId > devices.id [delete: set null]
+Ref: recordingSteps.analysisSessionId > analysisSessions.id [delete: cascade]
 Ref: captures.deviceSessionId > deviceSessions.id [delete: cascade]
+Ref: captures.stepId > recordingSteps.id [delete: cascade]
 Ref: keypoints.captureId > captures.id [delete: cascade]
 Ref: postureEvents.deviceSessionId > deviceSessions.id [delete: cascade]
 Ref: postureSummaries.deviceSessionId > deviceSessions.id [delete: cascade]
