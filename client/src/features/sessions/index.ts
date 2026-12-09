@@ -1,3 +1,4 @@
+export { RecordingSetupView } from './components/recording/RecordingSetupView';
 export { HomeView } from './components/home/HomeView';
 export { SessionsView } from './components/list/SessionsView';
 export { SessionView } from './components/session/SessionView';
