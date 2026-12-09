@@ -22,6 +22,9 @@ contrat docs/liaison-serveur.md §4), sans jamais bloquer l'analyse.
 
 Mode service (--service) : le serveur décide quand une session commence et finit (docs/liaison-serveur.md).
 La webcam n'est ouverte que pendant une session ; une coupure de la liaison n'arrête pas l'analyse.
+Session d'enregistrement (kind recording, liaison-serveur.md §9) : à la place de l'analyse, le programme
+d'outils/enregistrer.py sans fenêtre (Enregistrement) ; --rapide le raccourcit (calibration 20 s,
+postures 10 s, retours 5 s) pour tester.
 
 Lancer depuis edge/ avec .venv activé :
     python poc.py                    # session normale, Ctrl+C pour terminer
@@ -40,22 +43,27 @@ import queue
 import signal
 import sys
 import time
+from collections import Counter
 from datetime import datetime, timedelta, timezone
 
 from posture.angles import angles
 from posture.camera import capturer, ouvrir_camera
 from posture.chemins import DOSSIER_RESULTATS, FICHIER_ENV
+from posture.enregistrement import Deroule, keypoints, programme
 from posture.filtre import Bocal, TempsAssis
 from posture.mesures import COLONNES_CSV, ligne_csv
 from posture.movenet import MoveNet
 from posture.pi import temperature_pi, throttled_pi
-from posture.points import Completeur, CoteStable, Presence
+from posture.points import CONF_MIN, COTES, Completeur, CoteStable, Presence
 from posture.regles import postures
 from posture.score import DUREE_RESUME, Resume
 from posture.serveur import (Config, ConfigAppairage, Envoi, ErreurConfig, Liaison, Numeros, attendre_appairage,
                              commande, enregistrer_env)
 
 CADENCE_CALME, CADENCE_DOUTE, CADENCE_ABSENT = 10, 2, 30     # s entre deux images
+IMAGES_PAR_S_ENREGISTREMENT = 3       # comme outils/enregistrer.py (chauffe du Pi)
+RENVOI_FIN = 10                       # s entre deux recording:end tant que la session n'est pas arrêtée
+COTES_API = {"gauche": "left", "droite": "right"}
 ECHECS_REOUVERTURE = 5                                        # captures ratées d'affilée avant de rouvrir la webcam
 VERS_L_AVANT = ("Dos penche", "Cou penche", "Tete en avant")  # une seule cause par image, dans cet ordre
 ALLONGE = "Allonge dans la chaise"
@@ -166,6 +174,10 @@ class Session:
 
 class Analyse:
     """Une session d'analyse, de l'ouverture de la webcam (fournie) à terminer() : une image à la fois."""
+
+    @property
+    def id_session(self):
+        return self.session.id
 
     def __init__(self, args, cam, movenet, id_session=None, liaison=None, envoi=None):
         self.args, self.cam, self.movenet, self.liaison = args, cam, movenet, liaison
@@ -304,6 +316,95 @@ class Analyse:
         print(f"Température : {self.temp_debut} °C → {temperature_pi()} °C, throttled {throttled_pi()}")
 
 
+class Enregistrement:
+    """Session d'enregistrement lancée depuis l'app (docs/liaison-serveur.md §9) : déroule le programme
+    d'outils/enregistrer.py sans fenêtre et envoie les points de chaque image avec leur étiquette.
+
+    Pas d'analyse de posture : ni état en direct, ni alertes, ni résumés. Les points partent par la file
+    d'envoi (HTTPS POST, renvoyés après une coupure, sans doublon) ; l'étape en cours part par la
+    WebSocket, pour que l'app l'affiche. Rien n'est écrit dans resultats/ : les points ne restent sur le
+    Pi que dans la file d'envoi, jusqu'à leur réception (docs/plan-enregistrement.md §4).
+    """
+
+    def __init__(self, args, cam, movenet, id_session, liaison, envoi):
+        self.cam, self.movenet, self.id_session, self.liaison, self.envoi = cam, movenet, id_session, liaison, envoi
+        etapes = programme(duree_posture=10, duree_retour=5, duree_calibration=20) if args.rapide else programme()
+        self.deroule = Deroule(etapes)
+        self.debut = time.monotonic()
+        self.prefixe = f"{datetime.now():%Y%m%d%H%M%S}"   # clientId uniques même si le service redémarre
+        self.images = self.echecs = 0
+        self.etape = None             # dernière étape annoncée
+        self.a_annoncer = None        # recording:step pas encore parti (liaison coupée)
+        self.fin_annoncee = None      # instant du dernier recording:end
+        self.cote_stable = CoteStable()
+        self.compte = Counter()       # images envoyées par étiquette
+        self.temp_debut = temperature_pi()
+        print(f"Enregistrement {id_session}{' (mode rapide)' if args.rapide else ''} : {len(etapes)} étapes, "
+              f"{self.deroule.duree // 60} min {self.deroule.duree % 60} s")
+        print(f"Ordre des postures : {', '.join(e for e, _, _ in etapes[1::2])}")
+
+    def image(self):
+        """Une image du programme ; renvoie l'attente (s) avant la suivante."""
+        t_boucle = time.monotonic()
+        moment = self.deroule.moment(t_boucle - self.debut)
+        if moment is None:
+            return self.finir(t_boucle)
+        if moment.numero != self.etape:
+            self.etape = moment.numero
+            fin = datetime.now(timezone.utc) + timedelta(seconds=moment.reste)
+            self.a_annoncer = {"sessionId": self.id_session, "index": moment.numero, "total": moment.total,
+                               "label": moment.etiquette, "instruction": moment.consigne,
+                               "endsAt": heure_utc(fin), "next": moment.suivante}
+            print(f"\n[{moment.numero}/{moment.total}] {moment.consigne}  ({moment.reste:.0f} s)")
+        if self.a_annoncer and self.liaison.envoyer("recording:step", self.a_annoncer):
+            self.a_annoncer = None
+        image = capturer(self.cam)
+        if image is None:
+            self.echecs += 1
+            print(f"capture ratée ({self.echecs})")
+            if self.echecs % ECHECS_REOUVERTURE == 0:
+                self.cam.release()
+                self.cam = ouvrir_camera()
+            return 0.5
+        self.echecs = 0
+        hauteur, largeur = image.shape[:2]
+        pts = self.movenet.points(image)
+        del image                                        # l'image n'a existé qu'en mémoire
+        cote = self.cote_stable.maj(pts)
+        vu = float(pts[list(COTES[cote]), 2].mean()) >= CONF_MIN
+        self.images += 1
+        self.compte[moment.image] += 1
+        self.envoi.deposer(f"/api/analysis-sessions/{self.id_session}/captures", {
+            "clientId": f"cap_{self.prefixe}_{self.images:04d}",
+            "capturedAt": datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
+            "imageWidth": largeur, "imageHeight": hauteur,
+            "label": moment.image, "side": COTES_API[cote] if vu else None,
+            "step": {"index": moment.numero, "label": moment.etiquette},
+            "keypoints": keypoints(pts, largeur, hauteur)})
+        return max(0.0, 1 / IMAGES_PAR_S_ENREGISTREMENT - (time.monotonic() - t_boucle))
+
+    def finir(self, instant):
+        """Programme fini : webcam éteinte, recording:end renvoyé tant que le serveur n'a pas arrêté la
+        session (un message WebSocket se perd si la liaison est coupée)."""
+        if self.fin_annoncee is None:
+            self.cam.release()
+            print("\nProgramme terminé : en attente de l'arrêt de la session par le serveur")
+        if self.fin_annoncee is None or instant - self.fin_annoncee >= RENVOI_FIN:
+            if self.liaison.envoyer("recording:end", {"sessionId": self.id_session}):
+                self.fin_annoncee = instant
+        return 1.0
+
+    def terminer(self):
+        self.cam.release()
+        minutes = (time.monotonic() - self.debut) / 60
+        print("\n===== Bilan de l'enregistrement =====")
+        print(f"Durée       : {minutes:.1f} min, {self.images} images ({self.etape or 0}/{len(self.deroule.etapes)} "
+              f"étapes{'' if self.fin_annoncee is not None else ', arrêté avant la fin'})")
+        for etiquette, nombre in sorted(self.compte.items()):
+            print(f"{etiquette:15s} {nombre:4d} images")
+        print(f"Température : {self.temp_debut} °C → {temperature_pi()} °C, throttled {throttled_pi()}")
+
+
 def manuel(args):
     """Une seule session, lancée tout de suite, jusqu'au Ctrl+C."""
     cam = ouvrir_camera()
@@ -354,11 +455,15 @@ def servir(args, config, movenet):
     """Une Analyse par session, la webcam fermée entre deux sessions. Renvoie la Liaison, arrêtée :
     `erreur` à None après Ctrl+C ou SIGTERM, sinon la raison (clé refusée…)."""
     liaison = Liaison(config).demarrer()
-    envoi = Envoi(config, liaison.jeton).demarrer()     # alertes et résumés, même jeton que la liaison
-    analyse, prochaine = None, 0.0         # prochaine : instant de la prochaine image
+    envoi = Envoi(config, liaison.jeton).demarrer()     # alertes, résumés, points : même jeton que la liaison
+    analyse, prochaine = None, 0.0         # Analyse ou Enregistrement ; prochaine : instant de la prochaine image
+    a_terminer = set()                     # enregistrements interrompus par un redémarrage, à faire arrêter
     print("Service démarré : en attente d'une session (Ctrl+C pour arrêter)")
     try:
         while liaison.erreur is None:
+            for id_session in list(a_terminer):   # renvoyé tant que la liaison est coupée
+                if liaison.envoyer("recording:end", {"sessionId": id_session}):
+                    a_terminer.discard(id_session)
             if analyse and time.monotonic() >= prochaine:
                 prochaine = time.monotonic() + analyse.image()
             # Attente de la prochaine image sur la file des ordres : un stop est traité tout de suite.
@@ -369,16 +474,23 @@ def servir(args, config, movenet):
                 continue
             if evenement == "exception":           # message refusé par le serveur (state invalide…)
                 logging.warning("refusé par le serveur : %s", donnees)
-            for action, id_session in commande(analyse and analyse.session.id, evenement, donnees):
+            for action, id_session in commande(analyse and analyse.id_session, evenement, donnees):
                 if action == "arreter":
                     analyse.terminer()
                     analyse = None
                     print("En attente d'une session")
-                else:
-                    cam = ouvrir_camera()
-                    if not cam.isOpened():         # image() retentera de l'ouvrir
-                        print("webcam absente : nouvel essai toutes les 5 captures ratées")
-                    analyse, prochaine = Analyse(args, cam, movenet, id_session, liaison, envoi), 0.0
+                    continue
+                enregistrement = donnees.get("kind") == "recording"
+                if enregistrement and evenement == "ready":
+                    # Redémarré en plein enregistrement : le reprendre fausserait les étapes (contrat §9).
+                    print(f"Enregistrement {id_session} interrompu par un redémarrage : arrêté, à recommencer")
+                    a_terminer.add(id_session)
+                    continue
+                cam = ouvrir_camera()
+                if not cam.isOpened():             # image() retentera de l'ouvrir
+                    print("webcam absente : nouvel essai toutes les 5 captures ratées")
+                classe = Enregistrement if enregistrement else Analyse
+                analyse, prochaine = classe(args, cam, movenet, id_session, liaison, envoi), 0.0
     except KeyboardInterrupt:
         pass
     finally:

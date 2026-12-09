@@ -17,7 +17,6 @@ q dans la fenêtre ou Ctrl+C arrête (le CSV garde ce qui a été enregistré).
 
 import argparse
 import csv
-import random
 import re
 import time
 import unicodedata
@@ -30,42 +29,19 @@ from live import dessiner, image_affichee, texte
 from posture.angles import angles
 from posture.camera import capturer, ouvrir_camera
 from posture.chemins import DOSSIER_RESULTATS
+from posture.enregistrement import ANNONCE, TRANSITION, programme
 from posture.mesures import COLONNES_CSV, ligne_csv
 from posture.movenet import MoveNet
 from posture.pi import temperature_pi
 from posture.points import Completeur, CoteStable
-from posture.regles import DUREE_CALIBRATION, reference
+from posture.regles import reference
 
-# Le 12/10, seul face au Pi, le volontaire changeait de posture jusqu'à 15 s en retard : il ne voyait
-# pas la consigne changer. L'étape suivante est donc annoncée ANNONCE s avant, et les TRANSITION s
-# du début de chaque étape (la personne est en train de bouger) ne comptent pas.
-TRANSITION = 5
-ANNONCE = 5
-# TRUNK_BACKWARD : jusqu'à P04 (12/10), consigne « avachissez-vous » ; avachi souvent léger, qui se
-# confond avec « calé au dossier ». L'alerte ne vise plus que l'avachi prononcé, d'où la consigne.
-POSTURES = [
-    ("FORWARD_HEAD", "Avancez la tête vers l'écran, sans bouger le dos"),
-    ("TRUNK_FORWARD", "Penchez tout le buste en avant, comme pour lire de près"),
-    ("TRUNK_BACKWARD", "Allongez-vous dans la chaise : fesses vers l'avant, dos très en arrière"),
-    ("NECK_FLEXION", "Regardez votre téléphone, tenu bas devant vous, sans bouger le dos"),
-]
 ORANGE, BLANC = (0, 165, 255), (255, 255, 255)
 
 
 def sans_accents(txt):
     """OpenCV n'affiche pas les accents dans la fenêtre."""
     return unicodedata.normalize("NFKD", txt).encode("ascii", "ignore").decode()
-
-
-def programme(duree_posture, duree_retour):
-    """Liste des étapes (étiquette, durée en s, consigne) ; ordre des postures tiré au hasard."""
-    etapes = [("CALIBRATION", DUREE_CALIBRATION,
-               "Installez-vous comme d'habitude, au fond de la chaise, et travaillez normalement")]
-    for etiquette, consigne in random.sample(POSTURES, len(POSTURES)):
-        etapes.append((etiquette, duree_posture, consigne))
-        etapes.append(("GOOD", duree_retour, "Revenez à votre posture normale et continuez à travailler"))
-    etapes[-1] = ("GOOD", 30, "Revenez à votre posture normale, puis buvez une gorgée d'eau")
-    return etapes
 
 
 def consigne_fenetre(image, txt, reste):

@@ -538,6 +538,8 @@ Il n'y a **pas de fenêtre ni d'écran** sur le Pi : il tourne « à l'aveugle �
 
 Au total : **6 images par minute** quand tout va bien, 30 en cas de doute, soit **moins de 1 seconde de calcul par minute**. Le Pi reste froid et aucune image n'est gardée.
 
+**Session d'enregistrement** (kind `recording`, [liaison-serveur.md](liaison-serveur.md) §9, pourquoi : [plan-enregistrement.md](plan-enregistrement.md)) : à la place de la boucle ci-dessus, `poc.py --service` déroule le programme d'`outils/enregistrer.py` (`posture/enregistrement.py`), sans fenêtre ni analyse de posture : 3 images par seconde, et pour chaque image les 17 points bruts avec la consigne en cours (`TRANSITION` les 5 premières secondes d'une étape), déposés dans la file d'envoi. À chaque nouvelle étape, `recording:step` part par la WebSocket pour que l'app affiche la consigne ; à la fin, `recording:end` (renvoyé toutes les 10 s jusqu'au `session:stop`) et la webcam s'éteint. Rien n'est écrit dans `resultats/`. Un Pi redémarré en plein enregistrement ne le reprend pas : il demande son arrêt, la personne recommence. `--rapide` raccourcit le programme (calibration 20 s, postures 10 s, retours 5 s) pour tester.
+
 L'écran « session en cours » de l'app n'est donc pas une vidéo : la silhouette y est mise à jour **à chaque image** (toutes les 2 à 10 s) avec les deux angles reçus.
 
 ---
