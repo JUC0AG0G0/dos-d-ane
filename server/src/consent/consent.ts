@@ -1,7 +1,7 @@
 import { SetMetadata } from '@nestjs/common';
 
 /** Version de la politique à accepter ; la changer redemande le consentement à tous. */
-export const CONSENT_VERSION = '2026-12-08';
+export const CONSENT_VERSION = '2026-12-10';
 
 export const CONSENT_REQUIRED_CODE = 'CONSENT_REQUIRED';
 

@@ -31,22 +31,35 @@ export function PrivacyPolicy() {
             déconnexion.
           </li>
           <li>
-            <strong>Posture</strong> : pour chaque capture, la date, la taille
-            de l'image et la position de 17 points du corps (tête, épaules,
-            coudes, poignets, hanches, genoux, chevilles…).{' '}
+            <strong>Posture</strong> : pour chaque capture, la date de la prise
+            et celle de la réception, la taille de l'image et la position de
+            points du corps (au plus 17 : tête, épaules, coudes, poignets,
+            hanches, genoux, chevilles…). Le téléphone envoie l'oreille,
+            l'épaule et la hanche du côté filmé, toutes les 30 secondes au plus.
+            Chaque capture garde aussi sa provenance : le modèle d'analyse qui a
+            placé les points (par exemple MoveNet Thunder) et s'ils ont été
+            lissés ou non.{' '}
             <strong>
               L'image elle-même n'est jamais enregistrée ni transmise à un tiers
             </strong>
             .
           </li>
           <li>
+            <strong>Sessions d'enregistrement</strong> (seulement si vous y
+            participez et donnez votre accord au début) : pendant 5 minutes, le
+            Raspberry Pi envoie les points du corps de chaque image avec la
+            consigne en cours (bonne posture, tête en avant…). Ces sessions
+            portent un pseudonyme (P05, P06…) à la place de votre nom.
+          </li>
+          <li>
             <strong>Alertes et résumés du Raspberry Pi</strong> : calculés sur
-            le Pi, qui n'envoie ni image ni point du corps. Pour chaque alerte,
-            son type (tête en avant, tronc penché en avant ou en arrière, assis
-            trop longtemps), ses heures de début et de fin, les angles moyens de
-            la tête et du tronc et la part de chaque cause ; toutes les 5
-            minutes, un résumé : score de posture et temps passé en bonne,
-            moyenne ou mauvaise posture, image ignorée ou personne absente.
+            le Pi, qui n'envoie ni image ni point du corps en dehors des
+            sessions d'enregistrement. Pour chaque alerte, son type (tête en
+            avant, tronc penché en avant ou en arrière, assis trop longtemps),
+            ses heures de début et de fin, les angles moyens de la tête et du
+            tronc et la part de chaque cause ; toutes les 5 minutes, un résumé :
+            score de posture et temps passé en bonne, moyenne ou mauvaise
+            posture, image ignorée ou personne absente.
           </li>
         </ul>
         <p>
@@ -80,7 +93,18 @@ export function PrivacyPolicy() {
           <li>
             Repérer les problèmes de posture les plus fréquents et entraîner les
             modèles d'analyse pour améliorer les exercices : statistiques
-            agrégées et données anonymisées, sans lien avec votre compte.
+            agrégées et données pseudonymisées, sans nom, email ni identifiant
+            de compte. Votre consentement explicite (art. 6.1.a et 9.2.a).
+          </li>
+          <li>
+            Croiser les données des différents capteurs (caméra du Raspberry Pi,
+            téléphone, autres capteurs ajoutés plus tard) et relancer d'autres
+            algorithmes de détection de posture sur les points déjà enregistrés,
+            pour comparer les modèles et améliorer l'analyse : vos données
+            pseudonymisées, sur le serveur du projet, avec votre consentement
+            explicite (art. 6.1.a et 9.2.a). Ces nouveaux calculs ne servent
+            qu'à la recherche du projet : ils ne vous concernent pas
+            personnellement et ne changent pas les conseils déjà affichés.
           </li>
         </ul>
         <p>
@@ -113,8 +137,11 @@ export function PrivacyPolicy() {
           Pour gérer les comptes, les administrateurs voient la liste des
           utilisateurs : nom affiché, rôle, date d'inscription et adresse email
           masquée (par exemple j***@exemple.fr). Ils ne peuvent afficher
-          l'adresse complète que compte par compte. Pour la posture, ils ne
-          voient que des statistiques anonymisées.
+          l'adresse complète que compte par compte. Pour la posture, ils voient
+          des statistiques agrégées et peuvent exporter les captures (points du
+          corps, dates, provenance) pour les croiser et les réanalyser : cet
+          export ne contient ni nom, ni email, ni identifiant de compte ou
+          d'appareil, seulement le pseudonyme des sessions d'enregistrement.
         </p>
       </LegalSection>
 
@@ -138,11 +165,13 @@ export function PrivacyPolicy() {
         <p>
           Supprimer votre compte supprime votre email, votre nom affiché, votre
           mot de passe, vos appareils et l'historique de vos connexions. Vos
-          données de posture sont conservées de façon anonyme, détachées de
-          votre compte et de vos appareils (seul le type d'appareil est gardé,
-          par exemple « Raspberry Pi »), pour entraîner et améliorer les
-          modèles, au plus tard jusqu'au 1er aout 2027. Pour qu'elles soient
-          supprimées elles aussi, supprimez vos sessions avant votre compte.
+          données de posture sont conservées détachées de votre compte et de vos
+          appareils (pseudonymisées : elles ne contiennent plus rien qui vous
+          nomme, mais ne sont pas considérées comme anonymes) (seul le type
+          d'appareil est gardé, par exemple « Raspberry Pi »), pour entraîner et
+          améliorer les modèles, au plus tard jusqu'au 1er aout 2027. Pour
+          qu'elles soient supprimées elles aussi, supprimez vos sessions avant
+          votre compte.
         </p>
       </LegalSection>
 

@@ -87,7 +87,10 @@ Décision de Jules : **simple, sans modifier le Raspberry Pi**. On garde les tab
    Les captures déjà en base sont complétées par la migration avec les mêmes règles.
 2. **Export dans le format commun** : `GET /api/admin/captures/export` (admin seulement), filtres `kind`, `sessionId`, `from`, `to`. Une ligne JSON par capture (NDJSON), lue par lots de 500 : enveloppe du flux (§4.1), heures de prise et de réception (§4.3), points en pixels et rapportés à l'image (`xn`, `yn`). Ni compte ni appareil : seulement le pseudonyme des enregistrements. C'est l'entrée du futur programme de croisement et des algos relancés côté serveur.
 
-Pour plus tard, sans rien changer à ce qui précède : le téléphone envoie `model` (une ligne dans `mobile/src/features/sessions/mesure.ts`) ; table `AnalysisRun` pour les résultats recalculés (§4.4) ; table `SensorSample` quand un IMU ou un TOF sera branché.
+3. **Le téléphone annonce son modèle** (`model` : `movenet-lightning` ou `movenet-thunder`, choisi dans l'app), via `mobile/src/features/sessions/mesure.ts`.
+4. **Politique de confidentialité mise à jour** (version `2026-12-10`, `CONSENT_VERSION` : l'accord est redemandé à la connexion) : provenance des captures, points du téléphone, sessions d'enregistrement, croisement et réanalyse par d'autres algorithmes (art. 6.1.a et 9.2.a), export admin pseudonymisé, données gardées après suppression du compte qualifiées de pseudonymisées et non plus d'anonymes.
+
+Pour plus tard : table `AnalysisRun` pour les résultats recalculés (§4.4) ; table `SensorSample` quand un IMU ou un TOF sera branché.
 
 ## 6. RGPD et éthique : les points à trancher
 
@@ -103,9 +106,8 @@ Pour plus tard, sans rien changer à ce qui précède : le téléphone envoie `m
 
 ## 7. Suites
 
-- Mettre à jour la politique de confidentialité (décision du 10/12) : points du téléphone envoyés en session normale, réanalyse des données par d'autres algorithmes.
-- Purge à 6 mois des captures d'enregistrement (§6), avant d'étendre le stockage.
-- Faire trancher par l'encadrant la question « donnée de santé » (§6).
+- Purge à 6 mois des captures d'enregistrement (§6), avant d'étendre le stockage. La politique annonce aujourd'hui une conservation jusqu'au 1er août 2027 au plus tard.
+- Donnée de santé (§6) : la politique de confidentialité traite déjà les points, les alertes et les résumés comme des données de santé (art. 9), avec un consentement explicite. C'est l'hypothèse la plus prudente ; la faire confirmer par l'encadrant.
 
 ## Sources
 
