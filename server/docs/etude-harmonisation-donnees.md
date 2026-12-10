@@ -41,7 +41,7 @@ Je n'ai pas trouvé de standard académique **dédié à la posture au bureau** 
 | **C. Tout en JSONB** | une table `observations(payload jsonb)` | aucune migration pour un nouveau capteur | pas de contraintes, requêtes lentes et fragiles, validation à la main, croisement difficile | faible au début, élevé ensuite | risque de stocker « tout ce qui arrive », contraire à la minimisation |
 | **D. Base séries temporelles** (TimescaleDB, InfluxDB) | stocker les flux continus à part | adapté aux IMU à 50–100 Hz | un service de plus à opérer, hors besoin du POC (3 à 5 images/s) | moyen | à évaluer |
 
-**Recommandation : B**, en commençant par la partie pose 2D (étapes 1 et 2 du §5). TimescaleDB est une extension PostgreSQL : on pourra y passer plus tard sans changer de base, si un IMU en flux continu arrive.
+**Recommandation : B.** Version retenue pour le POC (§5) : B simplifiée, sans table `SensorStream`. La provenance est mise sur chaque capture (colonnes sur `captures`), et l'enveloppe du flux n'existe que dans l'export. TimescaleDB est une extension PostgreSQL : on pourra y passer plus tard sans changer de base, si un IMU en flux continu arrive.
 
 ## 4. Format commun proposé (v1)
 
@@ -76,13 +76,18 @@ Déclarée une fois au début de la participation (comme le `channels.tsv` de Mo
 
 Table `AnalysisRun` (PROV `Activity`) : `algorithm`, `algorithmVersion`, `params`, flux d'entrée, date. Les alertes et résumés recalculés pointent vers leur passage ; ceux du Pi reçoivent un `algoVersion` envoyé par le Pi. Ainsi « règles v3 du Pi » et « forêt v1 relancée sur le serveur » se comparent sur les mêmes captures (c'est la question du §9 d'`algo-posture.md`).
 
-## 5. Découpage proposé (itératif)
+## 5. Ce qui est fait (version courte, décidée le 10/12)
 
-1. **Provenance** : table `SensorStream`, `Capture.streamId`, flux créé à la volée (`pose2d`, `coco17`) pour les captures existantes avec `producer` = `unknown` ; le Pi et le téléphone envoient `producer`, `processing`. *Petit, sans risque, utile tout de suite.*
-2. **Versions des résultats** : `algoVersion` sur `PostureEvent` / `PostureSummary`, envoyé par le Pi.
-3. **Lecture commune** : un service serveur `StreamReader` qui rend n'importe quel flux dans le format v1 (et un export NDJSON pour les notebooks d'entraînement), base du futur programme de croisement.
-4. **Réanalyse** : `AnalysisRun` + un premier algo relancé côté serveur (les règles d'`algo-posture.md` portées, ou la forêt) sur les sessions d'enregistrement.
-5. **IMU/TOF** : `SensorSample`, seulement quand un capteur réel est branché.
+Décision de Jules : **simple, sans modifier le Raspberry Pi**. On garde les tables actuelles et le serveur complète lui-même la provenance.
+
+1. **Provenance sur chaque capture** (migration `capture_provenance`) : `formatVersion` (1), `model`, `processing` (`raw` / `smoothed`). Le serveur les remplit à la réception :
+   - Pi (jeton d'appareil, enregistrement) : `movenet-thunder`, `raw` (modèle par défaut d'`edge/posture/movenet.py`, rien à envoyer de plus) ;
+   - téléphone : `smoothed`, et le modèle s'il envoie le champ facultatif `model` (`movenet-lightning` ou `movenet-thunder`), sinon `null` ;
+   - autre appareil : inconnu.
+   Les captures déjà en base sont complétées par la migration avec les mêmes règles.
+2. **Export dans le format commun** : `GET /api/admin/captures/export` (admin seulement), filtres `kind`, `sessionId`, `from`, `to`. Une ligne JSON par capture (NDJSON), lue par lots de 500 : enveloppe du flux (§4.1), heures de prise et de réception (§4.3), points en pixels et rapportés à l'image (`xn`, `yn`). Ni compte ni appareil : seulement le pseudonyme des enregistrements. C'est l'entrée du futur programme de croisement et des algos relancés côté serveur.
+
+Pour plus tard, sans rien changer à ce qui précède : le téléphone envoie `model` (une ligne dans `mobile/src/features/sessions/mesure.ts`) ; table `AnalysisRun` pour les résultats recalculés (§4.4) ; table `SensorSample` quand un IMU ou un TOF sera branché.
 
 ## 6. RGPD et éthique : les points à trancher
 
@@ -96,11 +101,11 @@ Table `AnalysisRun` (PROV `Activity`) : `algorithm`, `algorithmVersion`, `params
 | **« Anonyme » après suppression du compte** | Le schéma garde les sessions avec `userId` null et le pseudonyme recopié : c'est une **pseudonymisation**, pas une anonymisation (G29, avis 05/2014 ; considérant 26). Des séries de points du corps peuvent rester identifiantes (silhouette, démarche). | Ne pas les appeler « anonymes » dans la doc ; les garder dans la même durée de 6 mois, ou les supprimer. **À vérifier avec l'encadrant.** |
 | **Données biométriques / de santé ?** | Les points du corps ne sont des données biométriques (art. 9) que s'ils servent à identifier une personne (art. 4.14 ; CEPD, lignes directrices 3/2019) : ce n'est pas notre cas. Une alerte de posture pourrait être vue comme une donnée de santé : **je ne suis pas sûr**, c'est à faire trancher. | Rester prudent : accès admin restreint, journal des accès, rappel que l'outil **ne pose aucun diagnostic** et ne remplace pas un professionnel de santé. |
 
-## 7. Questions pour l'équipe
+## 7. Suites
 
-1. Valide-t-on l'option B, avec seulement les étapes 1 et 2 pour ce sprint ?
-2. Les 3 points du téléphone en session normale : on garde, ou on aligne le téléphone sur le Pi (pas de points hors enregistrement) ?
-3. Le texte d'accord d'enregistrement couvre-t-il la réanalyse par d'autres algorithmes ?
+- Mettre à jour la politique de confidentialité (décision du 10/12) : points du téléphone envoyés en session normale, réanalyse des données par d'autres algorithmes.
+- Purge à 6 mois des captures d'enregistrement (§6), avant d'étendre le stockage.
+- Faire trancher par l'encadrant la question « donnée de santé » (§6).
 
 ## Sources
 

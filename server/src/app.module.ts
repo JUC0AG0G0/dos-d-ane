@@ -4,6 +4,7 @@ import { AccountDeletionModule } from './account-deletion/account-deletion.modul
 import { AdviceModule } from './advice/advice.module.js';
 import { AnalysisModule } from './analysis/analysis.module.js';
 import { AuthModule } from './auth/auth.module.js';
+import { CaptureExportModule } from './capture-export/capture-export.module.js';
 import { validateEnv } from './config/env.validation.js';
 import { ConsentModule } from './consent/consent.module.js';
 import { DataExportModule } from './data-export/data-export.module.js';
@@ -29,6 +30,7 @@ import { UsersModule } from './users/users.module.js';
     DevicesModule,
     AccountDeletionModule,
     DataExportModule,
+    CaptureExportModule,
   ],
   controllers: [HealthController],
 })
