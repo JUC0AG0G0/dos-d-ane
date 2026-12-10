@@ -13,7 +13,11 @@ import {
 import { Roles } from '../auth/decorators.js';
 import { Role } from '../entities/index.js';
 import { CaptureExportService } from './capture-export.service.js';
-import { CaptureExportQueryDto } from './dto/capture-export-query.dto.js';
+import {
+  CaptureExportQueryDto,
+  CaptureListPageDto,
+  CaptureListQueryDto,
+} from './dto/capture-export-query.dto.js';
 
 @ApiTags('admin · captures')
 @ApiBearerAuth()
@@ -23,6 +27,18 @@ import { CaptureExportQueryDto } from './dto/capture-export-query.dto.js';
 @Controller('admin/captures')
 export class CaptureExportController {
   constructor(private readonly captureExport: CaptureExportService) {}
+
+  @Get()
+  @ApiOperation({
+    summary: 'Liste les captures dans le format commun, sans identité',
+    description:
+      'Administration › Captures : toutes les captures, de la plus récente à la plus ancienne, par pages. Mêmes champs que l’export : ni compte ni appareil, seulement le pseudonyme des enregistrements.',
+  })
+  @ApiOkResponse({ type: CaptureListPageDto })
+  @ApiBadRequestResponse({ description: 'Filtre invalide' })
+  list(@Query() query: CaptureListQueryDto): Promise<CaptureListPageDto> {
+    return this.captureExport.page(query);
+  }
 
   @Get('export')
   @ApiOperation({

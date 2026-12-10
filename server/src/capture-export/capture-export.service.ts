@@ -7,7 +7,11 @@ import {
 import { StepStatus } from '../entities/index.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import type { CaptureExportQueryDto } from './dto/capture-export-query.dto.js';
+import type {
+  CaptureExportQueryDto,
+  CaptureListPageDto,
+  CaptureListQueryDto,
+} from './dto/capture-export-query.dto.js';
 
 /** Captures lues par lot : l'export ne charge jamais tout en mémoire. */
 const BATCH_SIZE = 500;
@@ -87,28 +91,32 @@ export const toExportLine = (row: ExportRow) => {
 
 export type CaptureExportLine = ReturnType<typeof toExportLine>;
 
+/** Filtres communs à l'export et à la liste. */
+const whereOf = (query: CaptureExportQueryDto): Prisma.CaptureWhereInput => ({
+  formatVersion: { lte: CAPTURE_FORMAT_VERSION },
+  capturedAt: {
+    ...(query.from && { gte: new Date(query.from) }),
+    ...(query.to && { lt: new Date(query.to) }),
+  },
+  deviceSession: {
+    ...(query.deviceType && { deviceType: query.deviceType }),
+    analysisSession: {
+      ...(query.kind && { kind: query.kind }),
+      ...(query.sessionId && { id: query.sessionId }),
+    },
+  },
+  // Étape retirée par l'admin : ses captures sont déjà supprimées, ce filtre
+  // couvre seulement l'instant entre les deux.
+  OR: [{ stepId: null }, { step: { status: { not: StepStatus.removed } } }],
+});
+
 @Injectable()
 export class CaptureExportService {
   constructor(private readonly prisma: PrismaService) {}
 
   /** Une ligne JSON par capture (NDJSON), de la plus ancienne à la plus récente. */
   async *lines(query: CaptureExportQueryDto): AsyncGenerator<string> {
-    const where: Prisma.CaptureWhereInput = {
-      formatVersion: { lte: CAPTURE_FORMAT_VERSION },
-      capturedAt: {
-        ...(query.from && { gte: new Date(query.from) }),
-        ...(query.to && { lt: new Date(query.to) }),
-      },
-      deviceSession: {
-        analysisSession: {
-          ...(query.kind && { kind: query.kind }),
-          ...(query.sessionId && { id: query.sessionId }),
-        },
-      },
-      // Étape retirée par l'admin : ses captures sont déjà supprimées, ce
-      // filtre couvre seulement l'instant entre les deux.
-      OR: [{ stepId: null }, { step: { status: { not: StepStatus.removed } } }],
-    };
+    const where = whereOf(query);
     let cursor: string | undefined;
     for (;;) {
       const rows = await this.prisma.capture.findMany({
@@ -127,5 +135,30 @@ export class CaptureExportService {
       }
       cursor = rows[rows.length - 1].id;
     }
+  }
+
+  /**
+   * Page de la liste admin (Administration › Captures), de la plus récente à
+   * la plus ancienne, au même format que l'export.
+   */
+  async page(query: CaptureListQueryDto): Promise<CaptureListPageDto> {
+    const where = whereOf(query);
+    const limit = query.limit ? Number(query.limit) : 50;
+    const [rows, total] = await Promise.all([
+      this.prisma.capture.findMany({
+        where,
+        select: exportSelect,
+        orderBy: { id: 'desc' },
+        take: limit + 1,
+        ...(query.cursor && { skip: 1, cursor: { id: query.cursor } }),
+      }),
+      this.prisma.capture.count({ where }),
+    ]);
+    const items = rows.slice(0, limit);
+    return {
+      items: items.map(toExportLine),
+      nextCursor: rows.length > limit ? items[items.length - 1].id : null,
+      total,
+    };
   }
 }
