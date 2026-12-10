@@ -3,6 +3,7 @@ import { ApiError } from '@/services';
 import { sessionsService } from '../services/sessions.service';
 import type {
   LiveState,
+  LiveStep,
   LiveStatus,
   PostureEvent,
 } from '../types/sessions.types';
@@ -12,7 +13,8 @@ const RETRY_MAX_MS = 30_000;
 
 /**
  * Suit une session en direct (flux /live des Raspberry Pi) : statut annoncé,
- * dernier état de chaque Pi, alertes reçues depuis l'ouverture. Se reconnecte
+ * dernier état de chaque Pi, alertes reçues depuis l'ouverture, étape en
+ * cours d'un enregistrement. Se reconnecte
  * seul après une coupure (1 s, puis doublé jusqu'à 30 s) ; s'arrête quand la
  * session est finie, sur un refus (401, 403, 404) ou en quittant la page.
  */
@@ -20,6 +22,7 @@ export function useLiveSession(id: string, enabled = true) {
   const [status, setStatus] = useState<LiveStatus | null>(null);
   const [states, setStates] = useState<Record<string, LiveState>>({});
   const [alerts, setAlerts] = useState<PostureEvent[]>([]);
+  const [step, setStep] = useState<LiveStep | null>(null);
   const [connected, setConnected] = useState(false);
 
   useEffect(() => {
@@ -37,6 +40,7 @@ export function useLiveSession(id: string, enabled = true) {
         // En pause, le Pi éteint sa webcam : son dernier état n'est plus vrai.
         if (next !== 'running') setStates({});
         finished = next === 'ended' || next === 'deleted';
+        if (finished) setStep(null);
       } else if (event === 'state') {
         const state = JSON.parse(data) as LiveState;
         setStates((all) => ({ ...all, [state.deviceId]: state }));
@@ -44,6 +48,8 @@ export function useLiveSession(id: string, enabled = true) {
         const alert = JSON.parse(data) as PostureEvent;
         // La fin d'une alerte remplace son début (même id).
         setAlerts((all) => [...all.filter((a) => a.id !== alert.id), alert]);
+      } else if (event === 'step') {
+        setStep(JSON.parse(data) as LiveStep);
       }
     };
 
@@ -66,5 +72,5 @@ export function useLiveSession(id: string, enabled = true) {
     return () => controller.abort();
   }, [id, enabled]);
 
-  return { status, states, alerts, connected };
+  return { status, states, alerts, step, connected };
 }

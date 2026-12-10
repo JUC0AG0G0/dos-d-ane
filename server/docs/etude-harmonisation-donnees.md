@@ -106,7 +106,7 @@ Pour plus tard : table `AnalysisRun` pour les résultats recalculés (§4.4) ; t
 
 ## 7. Suites
 
-- Purge à 6 mois des captures d'enregistrement (§6), avant d'étendre le stockage. La politique annonce aujourd'hui une conservation jusqu'au 1er août 2027 au plus tard.
+- Purge à 6 mois des captures d'enregistrement (§6) : ajoutée entre-temps sur develop (module `recordings`). Les captures du téléphone suivent la durée de la politique (1er août 2027 au plus tard).
 - Donnée de santé (§6) : la politique de confidentialité traite déjà les points, les alertes et les résumés comme des données de santé (art. 9), avec un consentement explicite. C'est l'hypothèse la plus prudente ; la faire confirmer par l'encadrant.
 
 ## Sources

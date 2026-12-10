@@ -36,6 +36,14 @@ const AdminAdvicePage = lazyPage(
   () => import('@/pages/AdminAdvicePage'),
   'AdminAdvicePage',
 );
+const AdminRecordingPage = lazyPage(
+  () => import('@/pages/AdminRecordingPage'),
+  'AdminRecordingPage',
+);
+const AdminRecordingsPage = lazyPage(
+  () => import('@/pages/AdminRecordingsPage'),
+  'AdminRecordingsPage',
+);
 const AdminMediaPage = lazyPage(
   () => import('@/pages/AdminMediaPage'),
   'AdminMediaPage',
@@ -78,6 +86,10 @@ const RegisterPage = lazyPage(
   () => import('@/pages/RegisterPage'),
   'RegisterPage',
 );
+const RecordingPage = lazyPage(
+  () => import('@/pages/RecordingPage'),
+  'RecordingPage',
+);
 const SessionPage = lazyPage(
   () => import('@/pages/SessionPage'),
   'SessionPage',
@@ -109,6 +121,7 @@ const router = createBrowserRouter([
             children: [
               { path: '/', element: <HomePage /> },
               { path: '/sessions', element: <SessionsPage /> },
+              { path: '/sessions/enregistrement', element: <RecordingPage /> },
               { path: '/sessions/:id', element: <SessionPage /> },
               { path: '/settings/:tab?', element: <SettingsPage /> },
               {
@@ -134,6 +147,14 @@ const router = createBrowserRouter([
                     element: <AdminAdvicePage />,
                   },
                   { path: '/admin/medias', element: <AdminMediaPage /> },
+                  {
+                    path: '/admin/enregistrements',
+                    element: <AdminRecordingsPage />,
+                  },
+                  {
+                    path: '/admin/enregistrements/:id',
+                    element: <AdminRecordingPage />,
+                  },
                 ],
               },
             ],

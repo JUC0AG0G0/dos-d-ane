@@ -79,6 +79,7 @@ export const NAV_SECTIONS: NavSection[] = [
             ],
           },
           { to: '/admin/medias', label: 'Médias' },
+          { to: '/admin/enregistrements', label: 'Enregistrements' },
         ],
       },
     ],

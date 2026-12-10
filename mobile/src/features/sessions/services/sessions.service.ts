@@ -19,6 +19,13 @@ export const sessionsService = {
    */
   create: (deviceIds?: string[]) =>
     http.post<AnalysisSession>(R.sessions, deviceIds ? { deviceIds } : {}),
+  /** Session d'enregistrement avec un seul Raspberry Pi, après l'accord du volontaire. */
+  createRecording: (piId: string) =>
+    http.post<AnalysisSession>(R.sessions, {
+      deviceIds: [piId],
+      kind: 'recording',
+      recordingConsent: true,
+    }),
   /** Sessions terminées du compte, la plus récente en premier. */
   ended: (limit: number) => http.get<SessionSummary[]>(R.sessionsParStatut('ended', limit)),
   get: (id: string) => http.get<AnalysisSession>(R.session(id)),

@@ -11,6 +11,7 @@ import { DataExportModule } from './data-export/data-export.module.js';
 import { DevicesModule } from './devices/devices.module.js';
 import { HealthController } from './health/health.controller.js';
 import { PrismaModule } from './prisma/prisma.module.js';
+import { RecordingsModule } from './recordings/recordings.module.js';
 import { UsersModule } from './users/users.module.js';
 
 @Module({
@@ -30,6 +31,7 @@ import { UsersModule } from './users/users.module.js';
     DevicesModule,
     AccountDeletionModule,
     DataExportModule,
+    RecordingsModule,
     CaptureExportModule,
   ],
   controllers: [HealthController],

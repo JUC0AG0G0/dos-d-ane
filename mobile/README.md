@@ -129,6 +129,7 @@ Routes de l'API utilisées par l'app :
 | `GET /devices` | session restée ouverte (app tuée en pleine session), arrêtée avant d'en créer une ; Raspberry Pi du compte et leur état |
 | `POST /analysis-sessions` avec `deviceIds`, `GET …/:id/live`, `…/:id/events`, `…/:id/summaries` | session sur un Raspberry Pi : lancement, direct (SSE), alertes, résumés |
 | `GET /analysis-sessions?status=ended` | sessions terminées sur un Raspberry Pi, dans « Mes sessions » |
+| `POST /analysis-sessions` avec `kind: "recording"` et `recordingConsent`, `GET …/:id/live` (`step`) | session d'enregistrement : lancement après l'accord, consigne en cours |
 | `GET /advice/exercises`, `/advice/exercises/:id`, `/advice/media/:id` | exercices gérés par l'admin sur le site, et leurs médias |
 
 ## Envoi au serveur
@@ -192,6 +193,28 @@ image ni point du corps (contrat Pi ↔ serveur :
   les 30 s, puis toutes les 3 s pendant les 30 s qui suivent l'arrêt (dernier résumé du Pi).
 - Les sessions Pi terminées sont dans **Mes sessions**. L'onglet Résultats ne les compte pas : les
   résumés du Pi n'ont ni angles moyens ni répartition tête / buste.
+
+## Session d'enregistrement
+
+Pour fournir des données étiquetées à l'IA ([`plan-enregistrement.md`](../edge/docs/plan-enregistrement.md),
+contrat : [`liaison-serveur.md`](../edge/docs/liaison-serveur.md) §9). La carte **« Enregistrement
+guidé »** de l'accueil (seulement si le compte a un Raspberry Pi) ouvre l'écran
+[`EcranEnregistrement.tsx`](src/features/sessions/components/EcranEnregistrement.tsx), le même
+que la page Enregistrement du site :
+
+- **Avant** : à quoi servent les données, déroulé, les 4 postures demandées, choix du Pi (en ligne
+  et libre), case d'accord à cocher à chaque enregistrement, puis lancement (supprimé si le
+  lancement échoue, [`useEnregistrementPi.ts`](src/features/sessions/hooks/useEnregistrementPi.ts)).
+- **Pendant** : c'est le Pi qui mène le déroulé ; l'écran affiche l'étape reçue dans le flux
+  `…/live` (`step`) : consigne en grand, compte à rebours jusqu'à `endsAt`, consigne suivante mise
+  en avant 5 s avant, nombre d'images reçues ; pas de pause, l'écran ne se met pas en veille.
+- **Mascotte d'exemple** ([`MascotteConsigne.tsx`](src/features/sessions/components/MascotteConsigne.tsx),
+  postures et animation dans [`enregistrement.ts`](src/features/sessions/enregistrement.ts)) : la
+  posture demandée, jamais les points de la personne ; la partie à bouger en orange. Elle glisse
+  d'une posture à l'autre à chaque étape, et montre le mouvement en boucle avant l'accord ; fixe si
+  le téléphone demande moins d'animations.
+- **Après** : nombre d'images reçues (relu encore 1 min : la file d'envoi du Pi peut avoir du
+  retard), suppression possible. L'enregistrement apparaît dans **Mes sessions**.
 
 ## Modèle d'IA
 
@@ -387,6 +410,7 @@ src/app/                         routes Expo Router : quelques lignes chacune
   (onglets)/_layout.tsx          barre d'onglets : Accueil, Sessions, Résultats, Conseils
   bilan/[debut].tsx              bilan d'une session (identifiée par son début)
   session-pi.tsx                 session sur un Raspberry Pi (lancée, rejointe ou terminée)
+  enregistrement.tsx             session d'enregistrement (préparation, consignes, fin)
 src/features/
   home/                          accueil : démarrer, temps en bonne posture du jour, conseil du jour
   sessions/                      session d'analyse : caméra (WebView), état du téléphone, message de
@@ -395,6 +419,7 @@ src/features/
     mesure.ts                    message de posture, capture pour le serveur, suivi de l'alerte
     raspberry.ts                 Pi proposés et leur état, durée active, couleurs de la mascotte
     bilan.ts                     bilan d'une session Pi (score, répartition), fusion des alertes
+    enregistrement.ts            enregistrement : postures d'exemple, animation, compte à rebours
   analysis/                      page d'analyse exécutée dans la WebView (-> public/pose.js)
     pose.ts                      caméra, modèle d'IA, dessin du canvas, envoi des mesures à l'app
     modeles.ts                   modèles d'IA proposés et lecture du choix (partagé page ↔ app)

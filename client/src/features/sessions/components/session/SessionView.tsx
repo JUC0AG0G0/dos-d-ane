@@ -5,6 +5,7 @@ import { useSession } from '../../hooks/useSession';
 import { sessionTitle } from '../../utils';
 import { EndedView } from './EndedView';
 import { LiveView } from './LiveView';
+import { RecordingView } from './RecordingView';
 import { SetupView } from './SetupView';
 
 /**
@@ -17,6 +18,11 @@ export function SessionView({ id }: { id: string }) {
 
   if (notFound) return <NotFoundPage />;
   if (!session) return <LoadState error={error} className="h-96" />;
+
+  if (session.kind === 'recording')
+    return (
+      <RecordingView session={session} onChange={setSession} reload={reload} />
+    );
 
   switch (session.status) {
     case 'setup':

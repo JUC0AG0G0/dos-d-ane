@@ -6,7 +6,7 @@ import { IconeFeuille } from '@/components/icones';
 import { Ecran, EnTete } from '@/components/layouts/Ecran';
 import { useDeconnexion } from '@/features/auth';
 import { texteEcart } from '@/features/history';
-import { CarteDemarrer } from '@/features/sessions';
+import { CarteDemarrer, CarteEnregistrement } from '@/features/sessions';
 import { useChargement } from '@/hooks/useChargement';
 import { couleurs, polices, rayons } from '@/styles/theme';
 
@@ -54,6 +54,7 @@ export function EcranAccueil() {
       </View>
 
       <CarteDemarrer />
+      <CarteEnregistrement />
 
       <Carte style={styles.ligne}>
         {bonneDuJour === null ? (

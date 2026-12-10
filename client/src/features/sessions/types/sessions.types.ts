@@ -14,9 +14,13 @@ export interface SessionDeviceSummary {
   leftAt: string | null;
 }
 
+/** normal : analyse de posture ; recording : session d'enregistrement (consignes, pas d'analyse). */
+export type SessionKind = 'normal' | 'recording';
+
 export interface SessionSummary {
   id: string;
   status: SessionStatus;
+  kind: SessionKind;
   createdAt: string;
   startedAt: string | null;
   endedAt: string | null;
@@ -174,6 +178,30 @@ export interface PostureSummary {
   secondsIgnored: number;
   /** Personne absente : pas comptée dans le score. */
   secondsAbsent: number;
+}
+
+/** Consigne d'une étape d'enregistrement. */
+export type RecordingLabel =
+  | 'CALIBRATION'
+  | 'GOOD'
+  | 'FORWARD_HEAD'
+  | 'TRUNK_FORWARD'
+  | 'TRUNK_BACKWARD'
+  | 'NECK_FLEXION';
+
+/** Étape en cours d'un enregistrement, annoncée par le Pi (flux /live, event step). */
+export interface LiveStep {
+  sessionId: string;
+  deviceId: string;
+  /** À partir de 1. */
+  index: number;
+  total: number;
+  label: RecordingLabel;
+  instruction: string;
+  /** Fin de l'étape (horloge du Pi). */
+  endsAt: string;
+  /** Consigne de l'étape suivante ; null à la dernière. */
+  next: string | null;
 }
 
 /** Statut annoncé par le flux : deleted si la session a été supprimée. */

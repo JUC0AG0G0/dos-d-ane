@@ -13,7 +13,7 @@ Légende : ✅ en place · 🔜 prévu (étape de la branche `feat/envoi-serveur
 | État en direct, alertes, statut de la session ✅ | serveur → app, site | SSE `GET …/live` (§5) | non : relayés, rien de plus n'est stocké |
 | `heartbeat` 🔜 | Pi → serveur | WebSocket | non |
 | Événements (alertes), résumés ✅ | Pi → serveur | HTTPS POST (§4) | oui |
-| Étape d'un enregistrement `recording:step`, fin `recording:end` (serveur et Pi ✅, app 🔜) | Pi → serveur → app | WebSocket puis SSE (§9) | non : dernière étape gardée en mémoire |
+| Étape d'un enregistrement `recording:step`, fin `recording:end` ✅ | Pi → serveur → app | WebSocket puis SSE (§9) | non : dernière étape gardée en mémoire |
 | Points du corps d'un enregistrement (serveur et Pi ✅) | Pi → serveur | HTTPS POST (§9) | oui, 6 mois |
 
 **Ne sort jamais du Pi** : image, pixels, vidéo, nom ou email de la personne. Les **points du corps (keypoints)** non plus, **sauf en session d'enregistrement**, avec l'accord du volontaire (§9).
@@ -266,7 +266,7 @@ npx wscat -c ws://localhost:3000/api/devices/ws -H "Authorization: Bearer <acces
 curl -N -H "Authorization: Bearer <accessToken>" http://localhost:3000/api/analysis-sessions/<id>/live
 ```
 
-## 9. Session d'enregistrement (serveur et Pi ✅, app 🔜)
+## 9. Session d'enregistrement ✅
 
 Session à part, pour récolter des données étiquetées (pourquoi et déroulé : [plan-enregistrement.md](plan-enregistrement.md)). Le Pi déroule le programme d'`enregistrer.py` sans fenêtre et envoie les points de chaque image avec la consigne en cours ; l'app n'affiche que la consigne. **Pas d'analyse de posture** : ni `state`, ni alertes, ni résumés.
 
@@ -339,5 +339,22 @@ Le serveur garde la dernière étape en mémoire (comme `state`) et la relaie da
 | `step` | à l'ouverture (étape en cours, s'il y en a une), puis à chaque `recording:step` | les champs de `recording:step`, plus `deviceId` |
 
 L'app calcule le compte à rebours avec `endsAt`, et affiche `next` 5 s avant la fin (`ANNONCE` d'`enregistrer.py`). Un seul message par étape (une dizaine par enregistrement) : la limite d'un message par 0,5 s ne gêne pas.
+
+### Vérification par l'admin, export, conservation
+
+Pourquoi l'admin vérifie étape par étape : [plan-enregistrement.md](plan-enregistrement.md) §5. Routes réservées aux administrateurs (`403` sinon), code dans [`server/src/recordings/`](../../server/src/recordings/) :
+
+| Route | Rôle |
+|---|---|
+| `GET /api/recordings` | enregistrements, le plus récent en premier : pseudonyme, images, étapes à vérifier / validées / retirées (calibration non comprise), date de suppression automatique (`expiresAt`) |
+| `GET /api/recordings/:id` | détail et ses étapes (consigne, statut, nombre d'images) |
+| `GET /api/recordings/:id/steps/:index/captures` | les 17 points de chaque image de l'étape, pour les squelettes et les courbes ; l'étape 1 (calibration) donne la bonne posture de la personne |
+| `PATCH /api/recordings/:id/steps/:index` `{ "status": "validated" \| "removed" }` | valider, ou retirer : les points de l'étape sont **supprimés tout de suite** (définitif), seul le statut reste. `400` sur la calibration, `409` si l'enregistrement est en cours ou l'étape déjà retirée |
+| `POST /api/recordings/:id/validate` | « tout valider » : les étapes encore à vérifier |
+| `GET /api/recordings/export.csv` | une ligne par image des étapes validées, sans `TRANSITION` ni calibration : `personne` (pseudonyme), `session`, `etape`, `heure`, `etiquette`, `cote` (`gauche`, `droite`), puis `x0,y0,c0 … x16,y16,c16` (ordre de MoveNet, comme les CSV du terminal). Pas d'angles : on les recalcule avec [`posture/angles.py`](../posture/angles.py) |
+
+**Suppression automatique** : au démarrage du serveur puis chaque jour, les enregistrements créés il y a plus de 6 mois sont supprimés avec leurs étapes et leurs points ; tous le 1er août 2027, fin annoncée par la politique de confidentialité ([`retention.ts`](../../server/src/recordings/retention.ts)).
+
+**Côté site** : page Administration, Enregistrements ([`client/src/features/admin-recordings/`](../../client/src/features/admin-recordings/)). Pour chaque étape : trois squelettes (début, milieu, fin, hors transition) et les courbes de la tête, du tronc et du cou face à la médiane de la calibration (pointillés). Ces angles servent seulement à l'affichage : ils sont recalculés dans le site par [`angles.ts`](../../client/src/features/admin-recordings/angles.ts), copie de [`posture/angles.py`](../posture/angles.py) (mêmes seuils, même choix du côté). Si l'une des deux formules change, changer l'autre aussi.
 
 Code : côté Pi [`edge/posture/serveur.py`](../posture/serveur.py) ; côté serveur, passerelle [`server/src/analysis/devices.gateway.ts`](../../server/src/analysis/devices.gateway.ts), Pi connectés [`device-connections.ts`](../../server/src/analysis/device-connections.ts), envoi des commandes et flux SSE dans [`analysis.service.ts`](../../server/src/analysis/analysis.service.ts) (`live()`), état en direct [`dto/device-messages.dto.ts`](../../server/src/analysis/dto/device-messages.dto.ts) et [`live-states.ts`](../../server/src/analysis/live-states.ts), alertes relayées dans [`posture-results.service.ts`](../../server/src/analysis/posture-results.service.ts), refus des messages non authentifiés dans [`server/src/auth/auth.guard.ts`](../../server/src/auth/auth.guard.ts).
