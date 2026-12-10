@@ -23,6 +23,7 @@ import {
   RecordingLabel,
   SessionKind,
 } from '../../entities/index.js';
+import { PHONE_MODELS, type PhoneModel } from '../capture-provenance.js';
 import { AnalysisSessionStatus } from './analysis-responses.dto.js';
 
 /** Filtre de la liste : un état, ou open (en préparation, en cours ou en pause). */
@@ -217,6 +218,15 @@ export class CreateCaptureDto {
   @ValidateNested({ each: true })
   @Type(() => KeypointInputDto)
   keypoints: KeypointInputDto[];
+
+  @ApiPropertyOptional({
+    enum: PHONE_MODELS,
+    description:
+      'Téléphone : modèle de pose qui a donné les points. Le serveur le note pour pouvoir croiser et réanalyser les captures ; celui du Pi est connu.',
+  })
+  @IsOptional()
+  @IsIn(PHONE_MODELS, { message: 'Modèle inconnu' })
+  model?: PhoneModel;
 
   // Session d'enregistrement seulement (edge/docs/liaison-serveur.md §9) :
   // obligatoires pour un Raspberry Pi, refusés pour les autres appareils.

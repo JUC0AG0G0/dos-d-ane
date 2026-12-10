@@ -81,6 +81,8 @@ export class DataExportService {
                     capturedAt: true,
                     imageWidth: true,
                     imageHeight: true,
+                    model: true,
+                    processing: true,
                     keypoints: {
                       select: {
                         bodyPart: true,

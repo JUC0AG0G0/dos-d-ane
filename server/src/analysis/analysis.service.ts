@@ -24,6 +24,7 @@ import {
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { attached } from './attached.js';
+import { PI_PROVENANCE, userCaptureProvenance } from './capture-provenance.js';
 import { DeviceConnections } from './device-connections.js';
 import { isFinal, type LiveMessage, LiveStates } from './live-states.js';
 import type {
@@ -889,7 +890,7 @@ export class AnalysisService {
     const deviceId = dto.deviceId ?? (await this.requestDeviceId(auth));
     const deviceSession = await this.prisma.deviceSession.findFirst({
       where: { analysisSessionId: sessionId, deviceId, endedAt: null },
-      select: { id: true },
+      select: { id: true, deviceType: true },
     });
     if (!deviceSession) {
       throw new ConflictException(
@@ -897,7 +898,11 @@ export class AnalysisService {
       );
     }
     const capture = await this.prisma.capture.create({
-      data: { deviceSessionId: deviceSession.id, ...data },
+      data: {
+        deviceSessionId: deviceSession.id,
+        ...data,
+        ...userCaptureProvenance(deviceSession.deviceType, dto.model),
+      },
       select: captureSelect,
     });
     return toCapture(capture);
@@ -916,6 +921,11 @@ export class AnalysisService {
     dto: CreateCaptureDto,
   ): Promise<CaptureDto> {
     const { clientId, label, step } = dto;
+    if (dto.model) {
+      throw new BadRequestException(
+        'model est réservé au téléphone : celui du Pi est connu du serveur',
+      );
+    }
     if (!clientId || !label || !step || !dto.capturedAt) {
       throw new BadRequestException(
         'Capture d’enregistrement incomplète : clientId, capturedAt, label et step sont obligatoires',
@@ -1038,6 +1048,7 @@ export class AnalysisService {
           side,
           stepId: recordingStep.id,
           ...data,
+          ...PI_PROVENANCE,
         },
         select: captureSelect,
       });
@@ -1075,7 +1086,12 @@ export class AnalysisService {
             deviceType: device.type,
             startedAt: at,
             endedAt: at,
-            captures: { create: data },
+            captures: {
+              create: {
+                ...data,
+                ...userCaptureProvenance(device.type, dto.model),
+              },
+            },
           },
         },
       },

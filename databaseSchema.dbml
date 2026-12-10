@@ -48,6 +48,11 @@ Enum StepStatus {
   removed [note: 'Captures supprimées tout de suite']
 }
 
+Enum KeypointProcessing {
+  raw [note: 'tels que le modèle les donne (Pi)']
+  smoothed [note: 'lissés d une image à l autre (téléphone)']
+}
+
 Enum BodySide {
   left
   right
@@ -186,6 +191,9 @@ Table captures {
   capturedAt timestamptz [not null]
   imageWidth int [not null, note: 'pixels, > 0']
   imageHeight int [not null, note: 'pixels, > 0']
+  formatVersion int [not null, default: 1, note: 'Version du format commun (server/docs/etude-harmonisation-donnees.md)']
+  model string [note: 'Modèle de pose (movenet-thunder pour le Pi, annoncé par le téléphone) ; null si inconnu']
+  processing KeypointProcessing [note: 'Points bruts (Pi) ou lissés (téléphone) ; null si inconnu']
   label RecordingLabel [note: 'Enregistrement : étiquette de l image']
   side BodySide [note: 'Enregistrement : côté vu ; null si douteux']
   stepId uuidv7 [note: 'Enregistrement : étape du programme']
