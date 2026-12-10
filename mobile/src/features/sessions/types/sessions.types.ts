@@ -123,6 +123,8 @@ export interface CaptureInput {
   capturedAt: string;
   imageWidth: number;
   imageHeight: number;
+  /** Modèle de pose qui a donné les points. */
+  model?: 'movenet-lightning' | 'movenet-thunder';
   keypoints: KeypointInput[];
 }
 

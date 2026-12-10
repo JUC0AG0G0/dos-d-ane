@@ -259,25 +259,41 @@ model DeviceSession {
 /// Capture d'un enregistrement (envoyée par le Pi) : clientId (unique par
 /// participation : un renvoi ne crée pas de doublon), label et stepId sont
 /// remplis ensemble, ou pas du tout pour les captures du téléphone (CHECK).
+/// Provenance, pour croiser les données et relancer des algorithmes
+/// (server/docs/etude-harmonisation-donnees.md) : formatVersion (version du
+/// format commun, CAPTURE_FORMAT_VERSION), model (modèle de pose qui a donné
+/// les points, ex. movenet-thunder ; null si inconnu) et processing. Remplis
+/// par le serveur à la réception, sans rien demander au Pi.
 model Capture {
-  id              String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  deviceSessionId String          @db.Uuid
-  deviceSession   DeviceSession   @relation(fields: [deviceSessionId], references: [id], onDelete: Cascade)
+  id              String              @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  deviceSessionId String              @db.Uuid
+  deviceSession   DeviceSession       @relation(fields: [deviceSessionId], references: [id], onDelete: Cascade)
   clientId        String?
-  capturedAt      DateTime        @db.Timestamptz(3)
+  capturedAt      DateTime            @db.Timestamptz(3)
   imageWidth      Int
   imageHeight     Int
+  formatVersion   Int                 @default(1)
+  model           String?
+  processing      KeypointProcessing?
   label           RecordingLabel?
   side            BodySide?
-  stepId          String?         @db.Uuid
-  step            RecordingStep?  @relation(fields: [stepId], references: [id], onDelete: Cascade)
+  stepId          String?             @db.Uuid
+  step            RecordingStep?      @relation(fields: [stepId], references: [id], onDelete: Cascade)
   keypoints       Keypoint[]
-  createdAt       DateTime        @default(now()) @db.Timestamptz(3)
+  createdAt       DateTime            @default(now()) @db.Timestamptz(3)
 
   @@unique([deviceSessionId, clientId])
   @@index([deviceSessionId, capturedAt])
   @@index([stepId])
   @@map("captures")
+}
+
+/// Traitement des points avant l'envoi : raw (tels que le modèle les donne :
+/// le Pi) ou smoothed (lissés d'une image à l'autre : le téléphone). null sur
+/// une capture : inconnu.
+enum KeypointProcessing {
+  raw
+  smoothed
 }
 
 /// Articulation détectée par le modèle de pose. Reprend les 17 points du

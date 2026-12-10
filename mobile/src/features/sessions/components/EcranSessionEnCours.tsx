@@ -30,7 +30,7 @@ export function EcranSessionEnCours({ modele }: { modele: Modele }) {
   const [secondes, setSecondes] = useState(0);
   const [enregistrement, setEnregistrement] = useState(false);
   const session = useEnregistrementSession();
-  const serveur = useSessionServeur();
+  const serveur = useSessionServeur(modele);
   const alerte = useAlertePosture();
 
   useEffect(() => {

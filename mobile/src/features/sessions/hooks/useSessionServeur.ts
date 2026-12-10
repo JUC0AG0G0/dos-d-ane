@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 
+import type { Modele } from '@/features/analysis';
+
 import { versCapture, type Mesure } from '../mesure';
 import { sessionsService } from '../services/sessions.service';
 
@@ -23,7 +25,7 @@ const ATTENTE_ARRET_MS = 5000;
  * est arrêtée avant d'en créer une. Un échec réseau n'interrompt jamais la
  * session locale : la capture est simplement perdue.
  */
-export function useSessionServeur() {
+export function useSessionServeur(modele: Modele) {
   const idSession = useRef<string | null>(null);
   const idLance = useRef<string | null>(null);
   const file = useRef<Promise<void>>(Promise.resolve());
@@ -76,7 +78,7 @@ export function useSessionServeur() {
     const maintenant = Date.now();
     if (!id || enPause.current || envoiEnCours.current) return;
     if (maintenant - dernierEnvoi.current < INTERVALLE_CAPTURE_MS) return;
-    const capture = versCapture(mesure, maintenant);
+    const capture = versCapture(mesure, maintenant, modele);
     if (!capture) return;
     dernierEnvoi.current = maintenant;
     envoiEnCours.current = true;
@@ -86,7 +88,7 @@ export function useSessionServeur() {
       .finally(() => {
         envoiEnCours.current = false;
       });
-  }, []);
+  }, [modele]);
 
   const pause = useCallback(() => {
     enPause.current = true;
