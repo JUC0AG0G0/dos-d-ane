@@ -1,4 +1,4 @@
-import type { MessageMesure, Niveau } from '@/features/analysis';
+import type { MessageMesure, Modele, Niveau } from '@/features/analysis';
 
 import type { CaptureInput } from './types/sessions.types';
 
@@ -7,15 +7,17 @@ export type Mesure = MessageMesure;
 /**
  * Capture à envoyer au serveur, ou null si la mesure ne doit pas partir :
  * personne absente, téléphone qui bouge ou trop penché (mêmes règles que
- * l'historique local), ou aucun point fiable.
+ * l'historique local), ou aucun point fiable. `modele` : celui qui a donné les
+ * points, noté par le serveur pour pouvoir croiser et réanalyser les captures.
  */
-export function versCapture(mesure: Mesure, instant: number): CaptureInput | null {
+export function versCapture(mesure: Mesure, instant: number, modele: Modele): CaptureInput | null {
   if (!mesure.personne || !mesure.image || !mesure.points?.length) return null;
   if (mesure.telephone === 'mouvement' || mesure.telephone === 'penche') return null;
   return {
     capturedAt: new Date(instant).toISOString(),
     imageWidth: mesure.image.largeur,
     imageHeight: mesure.image.hauteur,
+    model: `movenet-${modele}`,
     keypoints: mesure.points.map((p) => ({
       bodyPart: p.nom,
       x: p.x,
