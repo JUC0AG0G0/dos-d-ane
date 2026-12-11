@@ -10,6 +10,7 @@ import { useEasterEggStore } from '../hooks/useEasterEggStore';
 import { useSecretWord } from '../hooks/useSecretWord';
 import { DonkeyGame } from './DonkeyGame';
 import { StraightenGame } from './StraightenGame';
+import { StretchGame } from './StretchGame';
 
 const GAMES = {
   hihan: {
@@ -23,11 +24,17 @@ const GAMES = {
       'Les développeurs s’avachissent : clique sur eux avant qu’ils ne restent voûtés.',
     Game: StraightenGame,
   },
+  etirement: {
+    title: '🙆 La pause étirement',
+    description: 'Retiens l’enchaînement de l’âne coach et refais-le.',
+    Game: StretchGame,
+  },
 };
 
 /**
  * Mini-jeux cachés : taper « hihan » ou cliquer 5 fois sur 🫏 ; cliquer
- * 3 fois sur l'avertissement santé de la barre latérale.
+ * 3 fois sur l'avertissement santé de la barre latérale ; double-cliquer
+ * sur le « 404 » de la page introuvable.
  */
 export function EasterEgg() {
   const game = useEasterEggStore((s) => s.game);

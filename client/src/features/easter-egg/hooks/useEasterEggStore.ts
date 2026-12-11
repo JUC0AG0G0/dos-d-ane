@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-export type EasterEggGame = 'hihan' | 'redresse';
+export type EasterEggGame = 'hihan' | 'redresse' | 'etirement';
 
 interface EasterEggState {
   game: EasterEggGame | null;
