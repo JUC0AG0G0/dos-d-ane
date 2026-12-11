@@ -15,6 +15,7 @@ import {
   RequireAuth,
   RequireConsent,
 } from '@/features/auth';
+import { EasterEgg } from '@/features/easter-egg';
 
 function lazyPage<K extends string>(
   load: () => Promise<Record<K, ComponentType>>,
@@ -203,6 +204,7 @@ export function App() {
     <>
       <RouterProvider router={router} />
       <Toaster position="bottom-right" richColors />
+      <EasterEgg />
     </>
   );
 }

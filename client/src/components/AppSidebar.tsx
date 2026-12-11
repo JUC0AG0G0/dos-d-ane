@@ -38,12 +38,14 @@ import {
 } from '@/components/ui/sidebar';
 import { matches, NAV_SECTIONS } from '@/config/navigation';
 import { useLogout } from '@/features/auth';
+import { useMascotTaps } from '@/features/easter-egg';
 import { useAuthStore } from '@/store';
 
 export function AppSidebar() {
   const { pathname } = useLocation();
   const user = useAuthStore((state) => state.user);
   const logout = useLogout();
+  const onMascotTap = useMascotTaps();
   const initials = (user?.displayName ?? '?').slice(0, 2).toUpperCase();
 
   return (
@@ -53,7 +55,10 @@ export function AppSidebar() {
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" asChild>
               <NavLink to="/">
-                <span className="flex size-8 items-center justify-center rounded-lg bg-sidebar-primary text-base">
+                <span
+                  onClick={onMascotTap}
+                  className="flex size-8 items-center justify-center rounded-lg bg-sidebar-primary text-base"
+                >
                   🫏
                 </span>
                 <span className="font-semibold group-data-[collapsible=icon]:hidden">
