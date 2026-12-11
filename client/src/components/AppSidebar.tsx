@@ -38,14 +38,15 @@ import {
 } from '@/components/ui/sidebar';
 import { matches, NAV_SECTIONS } from '@/config/navigation';
 import { useLogout } from '@/features/auth';
-import { useMascotTaps } from '@/features/easter-egg';
+import { useRapidClicks } from '@/features/easter-egg';
 import { useAuthStore } from '@/store';
 
 export function AppSidebar() {
   const { pathname } = useLocation();
   const user = useAuthStore((state) => state.user);
   const logout = useLogout();
-  const onMascotTap = useMascotTaps();
+  const onMascotTap = useRapidClicks('hihan', 5);
+  const onDisclaimerTap = useRapidClicks('redresse', 3);
   const initials = (user?.displayName ?? '?').slice(0, 2).toUpperCase();
 
   return (
@@ -116,7 +117,10 @@ export function AppSidebar() {
       </SidebarContent>
 
       <SidebarFooter>
-        <p className="flex items-start gap-2 rounded-md bg-sidebar-accent/50 p-3 text-xs text-muted-foreground group-data-[collapsible=icon]:hidden">
+        <p
+          onClick={onDisclaimerTap}
+          className="flex items-start gap-2 rounded-md bg-sidebar-accent/50 p-3 text-xs text-muted-foreground select-none group-data-[collapsible=icon]:hidden"
+        >
           <Info className="mt-px size-4 shrink-0 text-sidebar-primary" />
           Ne remplace pas l'avis d'un professionnel de santé.
         </p>

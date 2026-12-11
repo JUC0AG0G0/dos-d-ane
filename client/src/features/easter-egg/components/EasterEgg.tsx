@@ -9,26 +9,47 @@ import {
 import { useEasterEggStore } from '../hooks/useEasterEggStore';
 import { useSecretWord } from '../hooks/useSecretWord';
 import { DonkeyGame } from './DonkeyGame';
+import { StraightenGame } from './StraightenGame';
 
-/** Mini-jeu caché : taper « hihan » n'importe où, ou cliquer 5 fois sur 🫏. */
+const GAMES = {
+  hihan: {
+    title: '🫏 Hi-han Express',
+    description: 'Freine avant chaque dos d’âne pour ménager le dos de l’âne.',
+    Game: DonkeyGame,
+  },
+  redresse: {
+    title: '🪑 Redresse-toi !',
+    description:
+      'Les développeurs s’avachissent : clique sur eux avant qu’ils ne restent voûtés.',
+    Game: StraightenGame,
+  },
+};
+
+/**
+ * Mini-jeux cachés : taper « hihan » ou cliquer 5 fois sur 🫏 ; cliquer
+ * 3 fois sur l'avertissement santé de la barre latérale.
+ */
 export function EasterEgg() {
-  const open = useEasterEggStore((s) => s.open);
-  const setOpen = useEasterEggStore((s) => s.setOpen);
+  const game = useEasterEggStore((s) => s.game);
+  const setGame = useEasterEggStore((s) => s.setGame);
   useSecretWord(
     'hihan',
-    useCallback(() => setOpen(true), [setOpen]),
+    useCallback(() => setGame('hihan'), [setGame]),
   );
+  const current = game && GAMES[game];
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={!!game} onOpenChange={(open) => !open && setGame(null)}>
       <DialogContent className="sm:max-w-3xl">
-        <DialogHeader>
-          <DialogTitle>🫏 Hi-han Express</DialogTitle>
-          <DialogDescription>
-            Freine avant chaque dos d’âne pour ménager le dos de l’âne.
-          </DialogDescription>
-        </DialogHeader>
-        {open && <DonkeyGame />}
+        {current && (
+          <>
+            <DialogHeader>
+              <DialogTitle>{current.title}</DialogTitle>
+              <DialogDescription>{current.description}</DialogDescription>
+            </DialogHeader>
+            <current.Game />
+          </>
+        )}
       </DialogContent>
     </Dialog>
   );
