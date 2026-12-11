@@ -9,6 +9,7 @@ import {
 import { useEasterEggStore } from '../hooks/useEasterEggStore';
 import { useSecretWord } from '../hooks/useSecretWord';
 import { DonkeyGame } from './DonkeyGame';
+import { QuizGame } from './QuizGame';
 import { StraightenGame } from './StraightenGame';
 import { StretchGame } from './StretchGame';
 
@@ -29,12 +30,18 @@ const GAMES = {
     description: 'Retiens l’enchaînement de l’âne coach et refais-le.',
     Game: StretchGame,
   },
+  quiz: {
+    title: '🧠 Le quiz du dos',
+    description: 'Dix questions sur les conseils et les exercices de l’appli.',
+    Game: QuizGame,
+  },
 };
 
 /**
  * Mini-jeux cachés : taper « hihan » ou cliquer 5 fois sur 🫏 ; cliquer
  * 3 fois sur l'avertissement santé de la barre latérale ; double-cliquer
- * sur le « 404 » de la page introuvable.
+ * sur le « 404 » de la page introuvable ; appui long sur la feuille du
+ * « Conseil du jour ».
  */
 export function EasterEgg() {
   const game = useEasterEggStore((s) => s.game);

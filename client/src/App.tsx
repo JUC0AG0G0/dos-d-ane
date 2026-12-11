@@ -2,6 +2,7 @@ import { type ComponentType, lazy, Suspense } from 'react';
 import {
   createBrowserRouter,
   Navigate,
+  Outlet,
   RouterProvider,
 } from 'react-router-dom';
 import { AppLayout } from '@/components/layouts/AppLayout';
@@ -110,91 +111,118 @@ const SettingsPage = lazyPage(
 const StatusPage = lazyPage(() => import('@/pages/StatusPage'), 'StatusPage');
 const TermsPage = lazyPage(() => import('@/pages/TermsPage'), 'TermsPage');
 
+/** Racine : les mini-jeux cachés ont besoin du routeur (liens vers les Conseils). */
+function Root() {
+  return (
+    <>
+      <Outlet />
+      <EasterEgg />
+    </>
+  );
+}
+
 const router = createBrowserRouter([
   {
-    element: <RequireAuth />,
+    element: <Root />,
     children: [
       {
-        element: <CenteredLayout />,
-        children: [{ path: '/consentement', element: <ConsentPage /> }],
-      },
-      {
-        element: <RequireConsent />,
+        element: <RequireAuth />,
         children: [
           {
-            element: <AppLayout />,
+            element: <CenteredLayout />,
+            children: [{ path: '/consentement', element: <ConsentPage /> }],
+          },
+          {
+            element: <RequireConsent />,
             children: [
-              { path: '/', element: <HomePage /> },
-              { path: '/sessions', element: <SessionsPage /> },
-              { path: '/sessions/enregistrement', element: <RecordingPage /> },
-              { path: '/sessions/:id', element: <SessionPage /> },
-              { path: '/settings/:tab?', element: <SettingsPage /> },
               {
-                path: '/conseils',
-                element: <Navigate to="/conseils/installation" replace />,
-              },
-              {
-                path: '/conseils/installation',
-                element: <AdviceInstallationPage />,
-              },
-              { path: '/conseils/exercices', element: <AdviceExercisesPage /> },
-              { path: '/conseils/douleur', element: <AdvicePainPage /> },
-              {
-                element: <RequireAdmin />,
+                element: <AppLayout />,
                 children: [
+                  { path: '/', element: <HomePage /> },
+                  { path: '/sessions', element: <SessionsPage /> },
                   {
-                    path: '/admin',
-                    element: <Navigate to="/admin/utilisateurs" replace />,
+                    path: '/sessions/enregistrement',
+                    element: <RecordingPage />,
                   },
-                  { path: '/admin/utilisateurs', element: <AdminUsersPage /> },
+                  { path: '/sessions/:id', element: <SessionPage /> },
+                  { path: '/settings/:tab?', element: <SettingsPage /> },
                   {
-                    path: '/admin/conseils/:tab?',
-                    element: <AdminAdvicePage />,
-                  },
-                  { path: '/admin/medias', element: <AdminMediaPage /> },
-                  {
-                    path: '/admin/enregistrements',
-                    element: <AdminRecordingsPage />,
+                    path: '/conseils',
+                    element: <Navigate to="/conseils/installation" replace />,
                   },
                   {
-                    path: '/admin/enregistrements/:id',
-                    element: <AdminRecordingPage />,
+                    path: '/conseils/installation',
+                    element: <AdviceInstallationPage />,
                   },
-                  { path: '/admin/captures', element: <AdminCapturesPage /> },
+                  {
+                    path: '/conseils/exercices',
+                    element: <AdviceExercisesPage />,
+                  },
+                  { path: '/conseils/douleur', element: <AdvicePainPage /> },
+                  {
+                    element: <RequireAdmin />,
+                    children: [
+                      {
+                        path: '/admin',
+                        element: <Navigate to="/admin/utilisateurs" replace />,
+                      },
+                      {
+                        path: '/admin/utilisateurs',
+                        element: <AdminUsersPage />,
+                      },
+                      {
+                        path: '/admin/conseils/:tab?',
+                        element: <AdminAdvicePage />,
+                      },
+                      { path: '/admin/medias', element: <AdminMediaPage /> },
+                      {
+                        path: '/admin/enregistrements',
+                        element: <AdminRecordingsPage />,
+                      },
+                      {
+                        path: '/admin/enregistrements/:id',
+                        element: <AdminRecordingPage />,
+                      },
+                      {
+                        path: '/admin/captures',
+                        element: <AdminCapturesPage />,
+                      },
+                    ],
+                  },
                 ],
               },
             ],
           },
         ],
       },
-    ],
-  },
-  {
-    element: <RedirectIfSignedIn />,
-    children: [
       {
-        element: <AuthLayout />,
+        element: <RedirectIfSignedIn />,
         children: [
-          { path: '/login', element: <LoginPage /> },
-          { path: '/register', element: <RegisterPage /> },
+          {
+            element: <AuthLayout />,
+            children: [
+              { path: '/login', element: <LoginPage /> },
+              { path: '/register', element: <RegisterPage /> },
+            ],
+          },
         ],
       },
-    ],
-  },
-  {
-    element: <LegalLayout />,
-    children: [
-      { path: '/legal', element: <Navigate to="/legal/notice" replace /> },
-      { path: '/legal/notice', element: <LegalNoticePage /> },
-      { path: '/legal/privacy', element: <PrivacyPolicyPage /> },
-      { path: '/legal/terms', element: <TermsPage /> },
-    ],
-  },
-  {
-    element: <CenteredLayout />,
-    children: [
-      { path: '/status', element: <StatusPage /> },
-      { path: '*', element: <NotFoundPage /> },
+      {
+        element: <LegalLayout />,
+        children: [
+          { path: '/legal', element: <Navigate to="/legal/notice" replace /> },
+          { path: '/legal/notice', element: <LegalNoticePage /> },
+          { path: '/legal/privacy', element: <PrivacyPolicyPage /> },
+          { path: '/legal/terms', element: <TermsPage /> },
+        ],
+      },
+      {
+        element: <CenteredLayout />,
+        children: [
+          { path: '/status', element: <StatusPage /> },
+          { path: '*', element: <NotFoundPage /> },
+        ],
+      },
     ],
   },
 ]);
@@ -204,7 +232,6 @@ export function App() {
     <>
       <RouterProvider router={router} />
       <Toaster position="bottom-right" richColors />
-      <EasterEgg />
     </>
   );
 }
