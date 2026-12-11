@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { lazy, Suspense, useCallback } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -7,11 +7,28 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { useEasterEggStore } from '../hooks/useEasterEggStore';
-import { useSecretWord } from '../hooks/useSecretWord';
+import { useKeySequence } from '../hooks/useKeySequence';
 import { DonkeyGame } from './DonkeyGame';
 import { QuizGame } from './QuizGame';
 import { StraightenGame } from './StraightenGame';
 import { StretchGame } from './StretchGame';
+
+/** three.js n'est chargé qu'à l'ouverture du jeu 3D. */
+const Donkey3DGame = lazy(() => import('./Donkey3DGame'));
+
+const KONAMI = [
+  'ArrowUp',
+  'ArrowUp',
+  'ArrowDown',
+  'ArrowDown',
+  'ArrowLeft',
+  'ArrowRight',
+  'ArrowLeft',
+  'ArrowRight',
+  'b',
+  'a',
+];
+const HIHAN = [...'hihan'];
 
 const GAMES = {
   hihan: {
@@ -35,20 +52,30 @@ const GAMES = {
     description: 'Dix questions sur les conseils et les exercices de l’appli.',
     Game: QuizGame,
   },
+  balade: {
+    title: '🥕 La grande balade de l’âne',
+    description:
+      'Ramasse les carottes en 3D, et passe les dos d’âne au pas pour ménager son dos.',
+    Game: Donkey3DGame,
+  },
 };
 
 /**
  * Mini-jeux cachés : taper « hihan » ou cliquer 5 fois sur 🫏 ; cliquer
  * 3 fois sur l'avertissement santé de la barre latérale ; double-cliquer
  * sur le « 404 » de la page introuvable ; appui long sur la feuille du
- * « Conseil du jour ».
+ * « Conseil du jour » ; Konami code (↑↑↓↓←→←→BA) pour le jeu 3D.
  */
 export function EasterEgg() {
   const game = useEasterEggStore((s) => s.game);
   const setGame = useEasterEggStore((s) => s.setGame);
-  useSecretWord(
-    'hihan',
+  useKeySequence(
+    HIHAN,
     useCallback(() => setGame('hihan'), [setGame]),
+  );
+  useKeySequence(
+    KONAMI,
+    useCallback(() => setGame('balade'), [setGame]),
   );
   const current = game && GAMES[game];
 
@@ -61,7 +88,15 @@ export function EasterEgg() {
               <DialogTitle>{current.title}</DialogTitle>
               <DialogDescription>{current.description}</DialogDescription>
             </DialogHeader>
-            <current.Game />
+            <Suspense
+              fallback={
+                <p className="py-10 text-center text-sm text-muted-foreground">
+                  Chargement…
+                </p>
+              }
+            >
+              <current.Game />
+            </Suspense>
           </>
         )}
       </DialogContent>
