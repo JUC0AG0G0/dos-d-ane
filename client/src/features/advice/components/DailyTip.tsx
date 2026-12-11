@@ -1,5 +1,6 @@
 import { ArrowRight, Leaf } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { useLongPress } from '@/features/easter-egg';
 import { usePostureTips } from '../hooks/useAdvice';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -15,12 +16,16 @@ function dayOfYear(now = new Date()) {
 /** Conseil du jour : un réglage de « Bien s’installer », choisi par le jour de l'année. */
 export function DailyTip() {
   const { data: tips } = usePostureTips();
+  const longPress = useLongPress('quiz');
   if (!tips?.length) return null;
   const tip = tips[dayOfYear() % tips.length];
 
   return (
     <div className="flex gap-4 rounded-xl border bg-accent px-5 py-4 text-accent-foreground">
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-card text-primary">
+      <span
+        {...longPress}
+        className="flex size-10 shrink-0 touch-none items-center justify-center rounded-lg bg-card text-primary select-none"
+      >
         <Leaf className="size-5" />
       </span>
       <div className="grid gap-1">
