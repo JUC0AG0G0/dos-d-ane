@@ -1,10 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { Button } from '@/components/ui/button';
+import { buildDonkey } from './balade/donkey';
+import { random } from './balade/noise';
+import { Particles } from './balade/particles';
+import {
+  animateCarrot,
+  createBumpFactory,
+  createCarrotFactory,
+  createGuide,
+} from './balade/props';
+import { ARENA, buildWorld, SKY_HORIZON } from './balade/world';
 
 const BEST_KEY = 'dos-d-ane:balade-best';
 const DURATION = 60;
-const ARENA = 26;
 const CARROTS = 5;
 const BUMPS = 12;
 const SAFE_SPEED = 3;
@@ -39,161 +48,6 @@ function readBest() {
   return Number(localStorage.getItem(BEST_KEY)) || 0;
 }
 
-const random = (min: number, max: number) => min + Math.random() * (max - min);
-
-function mat(color: string) {
-  return new THREE.MeshLambertMaterial({ color });
-}
-
-function box(w: number, h: number, d: number, material: THREE.Material) {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
-  mesh.castShadow = true;
-  return mesh;
-}
-
-/** L'âne, tourné vers +z. Renvoie ses pattes (pour la marche) et sa bosse. */
-function buildDonkey() {
-  const grey = mat('#9a9a9a');
-  const dark = mat('#5b5b5b');
-  const light = mat('#d4d4d4');
-  const donkey = new THREE.Group();
-
-  const body = box(0.75, 0.7, 1.6, grey);
-  body.position.y = 1.15;
-  donkey.add(body);
-
-  const belly = box(0.6, 0.15, 1.2, light);
-  belly.position.set(0, 0.78, 0);
-  donkey.add(belly);
-
-  const hump = new THREE.Mesh(new THREE.SphereGeometry(0.45, 16, 12), grey);
-  hump.position.set(0, 1.45, -0.1);
-  hump.scale.set(1, 0.05, 1.4);
-  hump.castShadow = true;
-  donkey.add(hump);
-
-  const neck = box(0.4, 0.8, 0.45, grey);
-  neck.position.set(0, 1.6, 0.8);
-  neck.rotation.x = 0.5;
-  donkey.add(neck);
-
-  const head = new THREE.Group();
-  head.position.set(0, 2.0, 1.05);
-  const skull = box(0.45, 0.45, 0.7, grey);
-  skull.position.z = 0.2;
-  const muzzle = box(0.4, 0.35, 0.3, dark);
-  muzzle.position.set(0, -0.05, 0.6);
-  head.add(skull, muzzle);
-  for (const side of [-1, 1]) {
-    const ear = box(0.1, 0.55, 0.15, grey);
-    ear.position.set(side * 0.15, 0.45, 0);
-    ear.rotation.z = side * -0.25;
-    head.add(ear);
-    const eye = box(0.05, 0.08, 0.08, mat('#0a0a0a'));
-    eye.position.set(side * 0.23, 0.08, 0.3);
-    head.add(eye);
-  }
-  donkey.add(head);
-
-  const mane = box(0.08, 0.15, 0.8, dark);
-  mane.position.set(0, 1.95, 0.7);
-  mane.rotation.x = 0.5;
-  donkey.add(mane);
-
-  const tail = box(0.08, 0.6, 0.08, dark);
-  tail.position.set(0, 1.0, -0.85);
-  tail.rotation.x = -0.4;
-  donkey.add(tail);
-
-  const legs: THREE.Group[] = [];
-  for (const [x, z] of [
-    [-0.25, 0.6],
-    [0.25, 0.6],
-    [-0.25, -0.6],
-    [0.25, -0.6],
-  ]) {
-    const hip = new THREE.Group();
-    hip.position.set(x, 0.85, z);
-    const leg = box(0.16, 0.85, 0.16, grey);
-    leg.position.y = -0.42;
-    const hoof = box(0.18, 0.1, 0.2, dark);
-    hoof.position.y = -0.82;
-    hip.add(leg, hoof);
-    donkey.add(hip);
-    legs.push(hip);
-  }
-
-  return { donkey, legs, hump, head };
-}
-
-function buildCarrot() {
-  const carrot = new THREE.Group();
-  const root = new THREE.Mesh(
-    new THREE.ConeGeometry(0.18, 0.8, 10),
-    mat('#f97316'),
-  );
-  root.rotation.x = Math.PI;
-  const leaves = new THREE.Mesh(
-    new THREE.ConeGeometry(0.15, 0.35, 6),
-    mat('#16a34a'),
-  );
-  leaves.position.y = 0.55;
-  carrot.add(root, leaves);
-  carrot.children.forEach((c) => (c.castShadow = true));
-  return carrot;
-}
-
-function stripedTexture() {
-  const canvas = document.createElement('canvas');
-  canvas.width = 8;
-  canvas.height = 64;
-  const ctx = canvas.getContext('2d')!;
-  for (let i = 0; i < 8; i++) {
-    ctx.fillStyle = i % 2 ? '#0a0a0a' : '#facc15';
-    ctx.fillRect(0, i * 8, 8, 8);
-  }
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
-}
-
-function buildBump(material: THREE.Material) {
-  const bump = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.4, 0.4, 3, 16, 1, false, 0, Math.PI),
-    material,
-  );
-  bump.rotation.z = Math.PI / 2;
-  const holder = new THREE.Group();
-  holder.add(bump);
-  bump.receiveShadow = true;
-  return holder;
-}
-
-function buildTree() {
-  const tree = new THREE.Group();
-  const trunk = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.2, 0.25, 1.2),
-    mat('#92400e'),
-  );
-  trunk.position.y = 0.6;
-  const top = new THREE.Mesh(
-    new THREE.ConeGeometry(1.1, 2.4, 8),
-    mat('#15803d'),
-  );
-  top.position.y = 2.2;
-  trunk.castShadow = top.castShadow = true;
-  tree.add(trunk, top);
-  return tree;
-}
-
-function freeSpot(avoid: THREE.Vector3, minDistance = 6) {
-  const spot = new THREE.Vector3();
-  do {
-    spot.set(random(-ARENA + 2, ARENA - 2), 0, random(-ARENA + 2, ARENA - 2));
-  } while (spot.distanceTo(avoid) < minDistance);
-  return spot;
-}
-
 export default function Donkey3DGame() {
   const mountRef = useRef<HTMLDivElement>(null);
   const [controls] = useState(() => new Set<Control>());
@@ -211,77 +65,89 @@ export default function Donkey3DGame() {
   const [result, setResult] = useState({ score: 0, reason: '', record: false });
 
   useEffect(() => {
+    const freeSpot = (avoid: THREE.Vector3, minDistance: number) => {
+      const spot = new THREE.Vector3();
+      do {
+        spot.set(
+          random(-ARENA + 2, ARENA - 2),
+          0,
+          random(-ARENA + 2, ARENA - 2),
+        );
+      } while (spot.distanceTo(avoid) < minDistance);
+      return spot;
+    };
+
     const mount = mountRef.current;
     if (!mount) return;
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.shadowMap.enabled = true;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.1;
     mount.appendChild(renderer.domElement);
     renderer.domElement.className = 'block h-full w-full';
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#cfeedd');
-    scene.fog = new THREE.Fog('#cfeedd', 25, 60);
+    scene.background = SKY_HORIZON.clone();
+    scene.fog = new THREE.Fog(SKY_HORIZON, 45, 280);
 
-    const camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.1, 200);
-    scene.add(new THREE.HemisphereLight('#ffffff', '#4d7c0f', 1.6));
-    const sun = new THREE.DirectionalLight('#ffffff', 1.8);
-    sun.position.set(12, 20, 8);
+    const camera = new THREE.PerspectiveCamera(58, 16 / 9, 0.1, 900);
+    scene.add(new THREE.HemisphereLight('#dff3ff', '#5b7a2e', 1.4));
+    const sun = new THREE.DirectionalLight('#fff1d6', 2.6);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024);
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.radius = 3;
+    sun.shadow.bias = -0.0005;
+    sun.shadow.normalBias = 0.03;
     Object.assign(sun.shadow.camera, {
-      left: -30,
-      right: 30,
-      top: 30,
-      bottom: -30,
+      left: -22,
+      right: 22,
+      top: 22,
+      bottom: -22,
+      near: 1,
+      far: 90,
     });
-    scene.add(sun);
+    scene.add(sun, sun.target);
 
-    const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(ARENA * 2 + 20, ARENA * 2 + 20),
-      mat('#86c98f'),
-    );
-    ground.rotation.x = -Math.PI / 2;
-    ground.receiveShadow = true;
-    scene.add(ground);
+    const updateWorld = buildWorld(scene);
 
-    const fence = mat('#a16207');
-    for (let i = -ARENA; i <= ARENA; i += 2) {
-      for (const [x, z] of [
-        [i, -ARENA - 1],
-        [i, ARENA + 1],
-        [-ARENA - 1, i],
-        [ARENA + 1, i],
-      ]) {
-        const post = box(0.2, 1, 0.2, fence);
-        post.position.set(x, 0.5, z);
-        scene.add(post);
-      }
-    }
-    for (let i = 0; i < 18; i++) {
-      const tree = buildTree();
-      const angle = random(0, Math.PI * 2);
-      const radius = random(ARENA + 4, ARENA + 9);
-      tree.position.set(Math.cos(angle) * radius, 0, Math.sin(angle) * radius);
-      scene.add(tree);
-    }
-
-    const { donkey, legs, hump, head } = buildDonkey();
+    const {
+      root: donkey,
+      update: animateDonkey,
+      land: shakeDonkey,
+    } = buildDonkey();
     scene.add(donkey);
 
-    const bumpMaterial = new THREE.MeshLambertMaterial({
-      map: stripedTexture(),
+    const dust = new Particles({
+      count: 260,
+      color: '#c9a77c',
+      size: 0.55,
+      gravity: -0.4,
     });
+    const sparkles = new Particles({
+      count: 160,
+      color: '#fde68a',
+      size: 0.35,
+      gravity: 3,
+      additive: true,
+    });
+    scene.add(dust.points, sparkles.points);
+
+    const { guide, arrow } = createGuide();
+    scene.add(guide);
+
+    const makeBump = createBumpFactory();
     const bumps: THREE.Group[] = [];
     for (let i = 0; i < BUMPS; i++) {
-      const bump = buildBump(bumpMaterial);
+      const bump = makeBump();
       scene.add(bump);
       bumps.push(bump);
     }
+    const makeCarrot = createCarrotFactory();
     const carrots: THREE.Group[] = [];
     for (let i = 0; i < CARROTS; i++) {
-      const carrot = buildCarrot();
+      const carrot = makeCarrot();
       scene.add(carrot);
       carrots.push(carrot);
     }
@@ -289,12 +155,14 @@ export default function Donkey3DGame() {
     const state = {
       heading: 0,
       speed: 0,
+      turn: 0,
       score: 0,
       time: DURATION,
       back: 3,
       stun: 0,
       bounce: 0,
-      gait: 0,
+      shake: 0,
+      dustTimer: 0,
       message: '',
       messageTtl: 0,
       lastBump: null as THREE.Group | null,
@@ -305,11 +173,13 @@ export default function Donkey3DGame() {
       Object.assign(state, {
         heading: 0,
         speed: 0,
+        turn: 0,
         score: 0,
         time: DURATION,
         back: 3,
         stun: 0,
         bounce: 0,
+        shake: 0,
         message: '',
         messageTtl: 0,
         lastBump: null,
@@ -321,6 +191,7 @@ export default function Donkey3DGame() {
       }
       for (const carrot of carrots) {
         carrot.position.copy(freeSpot(donkey.position, 4));
+        carrot.userData.pop = 0;
       }
       camera.position.set(0, 5, -8);
     };
@@ -349,6 +220,9 @@ export default function Donkey3DGame() {
       renderer.setSize(width, height, false);
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
+      const pixels = height * renderer.getPixelRatio();
+      dust.setViewportHeight(pixels);
+      sparkles.setViewportHeight(pixels);
     };
     const observer = new ResizeObserver(resize);
     observer.observe(mount);
@@ -356,6 +230,30 @@ export default function Donkey3DGame() {
 
     const local = new THREE.Vector3();
     const target = new THREE.Vector3();
+    const look = new THREE.Vector3();
+    const forward = new THREE.Vector3();
+    const spot = new THREE.Vector3();
+    const velocity = new THREE.Vector3();
+
+    const burst = (
+      particles: Particles,
+      origin: THREE.Vector3,
+      count: number,
+      force: number,
+      lift: number,
+      duration: number,
+    ) => {
+      for (let i = 0; i < count; i++) {
+        const angle = random(0, Math.PI * 2);
+        velocity.set(
+          Math.cos(angle) * force * random(0.4, 1),
+          lift * random(0.5, 1),
+          Math.sin(angle) * force * random(0.4, 1),
+        );
+        particles.emit(origin, velocity, duration * random(0.6, 1));
+      }
+    };
+
     let frame = 0;
     let last = performance.now();
     let elapsed = 0;
@@ -366,13 +264,15 @@ export default function Donkey3DGame() {
       elapsed += dt;
       const input = controls;
       const playing = phaseRef.current === 'playing';
+      let turn = 0;
 
       if (playing) {
         state.time -= dt;
         state.stun = Math.max(0, state.stun - dt);
         if (state.stun === 0) {
-          if (input.has('left')) state.heading += 2.6 * dt;
-          if (input.has('right')) state.heading -= 2.6 * dt;
+          if (input.has('left')) turn += 1;
+          if (input.has('right')) turn -= 1;
+          state.heading += turn * 2.6 * dt;
           if (input.has('brake')) {
             state.speed *= Math.exp(-6 * dt);
           } else if (input.has('up')) {
@@ -403,7 +303,10 @@ export default function Donkey3DGame() {
           if (carrot.position.distanceTo(donkey.position) < 1.4) {
             state.score += 1;
             say('Miam ! +1 🥕');
+            spot.copy(carrot.position).setY(0.8);
+            burst(sparkles, spot, 28, 4, 4, 0.9);
             carrot.position.copy(freeSpot(donkey.position, 8));
+            carrot.userData.pop = 0;
           }
         }
 
@@ -414,13 +317,19 @@ export default function Donkey3DGame() {
           if (Math.abs(local.x) < 1.6 && Math.abs(local.z) < 0.6) onBump = bump;
         }
         if (onBump && onBump !== state.lastBump) {
+          spot.copy(donkey.position).setY(0.2);
           if (Math.abs(state.speed) > SAFE_SPEED) {
             state.back -= 1;
             state.stun = 0.9;
             state.bounce = 0.6;
+            state.shake = 0.5;
+            shakeDonkey(1);
+            burst(dust, spot, 30, 3.5, 2, 1.2);
             say('Aïe, le dos !');
           } else {
             state.bounce = 0.3;
+            shakeDonkey(0.3);
+            burst(dust, spot, 6, 0.8, 0.6, 0.8);
             say('En douceur 👍');
           }
         }
@@ -431,51 +340,91 @@ export default function Donkey3DGame() {
         else if (state.time <= 0) end('Temps écoulé !');
       }
 
+      state.turn += (turn - state.turn) * Math.min(1, dt * 8);
       state.bounce = Math.max(0, state.bounce - dt);
+      state.shake = Math.max(0, state.shake - dt);
       state.messageTtl = Math.max(0, state.messageTtl - dt);
-      state.gait += Math.abs(state.speed) * dt * 2.2;
+
+      forward.set(Math.sin(state.heading), 0, Math.cos(state.heading));
+      state.dustTimer -= dt * Math.abs(state.speed);
+      if (state.dustTimer <= 0 && Math.abs(state.speed) > 1.5) {
+        state.dustTimer = 0.6;
+        spot
+          .copy(donkey.position)
+          .addScaledVector(forward, -0.6)
+          .add(local.set(random(-0.3, 0.3), 0.1, random(-0.3, 0.3)));
+        velocity.set(random(-0.3, 0.3), random(0.3, 0.8), random(-0.3, 0.3));
+        dust.emit(spot, velocity, random(0.6, 1.1));
+      }
 
       donkey.rotation.y = state.heading;
       donkey.position.y =
         state.bounce > 0 ? Math.sin((state.bounce / 0.6) * Math.PI) * 0.5 : 0;
-      legs.forEach((leg, i) => {
-        const phase = i === 0 || i === 3 ? 0 : Math.PI;
-        leg.rotation.x =
-          Math.sin(state.gait + phase) *
-          Math.min(0.7, Math.abs(state.speed) / 6);
+      animateDonkey(dt, {
+        speed: state.speed,
+        turn: state.turn,
+        hunch: (3 - state.back) / 3,
+        stun: state.stun,
+        elapsed,
       });
-      const hunch = (3 - state.back) / 3;
-      hump.scale.y = 0.05 + hunch * 0.9;
-      head.position.y = 2.0 - hunch * 0.5;
-      head.rotation.x = hunch * 0.5;
 
+      let nearest: THREE.Group | null = null;
+      let nearestDistance = Infinity;
       for (const carrot of carrots) {
-        carrot.rotation.y += dt * 2;
-        carrot.position.y =
-          0.6 + Math.sin(elapsed * 3 + carrot.position.x) * 0.15;
+        animateCarrot(carrot, elapsed, dt);
+        const distance = carrot.position.distanceTo(donkey.position);
+        if (distance < nearestDistance) {
+          nearestDistance = distance;
+          nearest = carrot;
+        }
+      }
+      guide.visible = playing && nearest !== null && nearestDistance > 5;
+      if (nearest) {
+        guide.position.set(donkey.position.x, 0, donkey.position.z);
+        guide.rotation.y = Math.atan2(
+          nearest.position.x - donkey.position.x,
+          nearest.position.z - donkey.position.z,
+        );
+        arrow.material.opacity = 0.55 + Math.sin(elapsed * 6) * 0.3;
       }
 
-      const forward = new THREE.Vector3(
-        Math.sin(state.heading),
-        0,
-        Math.cos(state.heading),
-      );
-      target
-        .copy(donkey.position)
-        .addScaledVector(
-          forward,
-          playing || phaseRef.current === 'over' ? -7 : 6,
-        )
-        .add(new THREE.Vector3(0, 4, 0));
-      if (!playing && phaseRef.current === 'ready') {
+      updateWorld(elapsed, dt);
+      dust.update(dt);
+      sparkles.update(dt);
+
+      if (phaseRef.current === 'ready') {
         target.set(
-          Math.sin(elapsed * 0.3) * 7,
-          3.5,
-          Math.cos(elapsed * 0.3) * 7,
+          Math.sin(elapsed * 0.25) * 9,
+          3.2 + Math.sin(elapsed * 0.4) * 0.8,
+          Math.cos(elapsed * 0.25) * 9,
+        );
+        look.set(0, 1.3, 0);
+      } else {
+        const behind = playing ? 7.5 + Math.abs(state.speed) * 0.25 : 6;
+        target
+          .copy(donkey.position)
+          .addScaledVector(forward, -behind)
+          .add(local.set(0, 3.6, 0));
+        target.x = THREE.MathUtils.clamp(target.x, -ARENA, ARENA);
+        target.z = THREE.MathUtils.clamp(target.z, -ARENA, ARENA);
+        look.copy(donkey.position).addScaledVector(forward, 2.5).setY(1.3);
+      }
+      camera.position.lerp(target, 1 - Math.exp(-dt * 3.5));
+      if (state.shake > 0) {
+        const amount = state.shake * 0.35;
+        camera.position.add(
+          local.set(random(-amount, amount), random(-amount, amount), 0),
         );
       }
-      camera.position.lerp(target, 1 - Math.exp(-dt * 4));
-      camera.lookAt(donkey.position.x, 1.2, donkey.position.z);
+      camera.lookAt(look);
+      const fov = 58 + Math.min(1, Math.abs(state.speed) / MAX_SPEED) * 10;
+      if (Math.abs(camera.fov - fov) > 0.05) {
+        camera.fov += (fov - camera.fov) * Math.min(1, dt * 3);
+        camera.updateProjectionMatrix();
+      }
+
+      sun.position.copy(donkey.position).add(local.set(18, 30, 24));
+      sun.target.position.copy(donkey.position);
 
       renderer.render(scene, camera);
 
@@ -498,7 +447,7 @@ export default function Donkey3DGame() {
       cancelAnimationFrame(frame);
       observer.disconnect();
       scene.traverse((object) => {
-        if (object instanceof THREE.Mesh) {
+        if (object instanceof THREE.Mesh || object instanceof THREE.Points) {
           object.geometry.dispose();
           const materials = Array.isArray(object.material)
             ? object.material
@@ -579,15 +528,31 @@ export default function Donkey3DGame() {
                 <span className="opacity-25">{'💚'.repeat(3 - hud.back)}</span>
               </span>
             </div>
-            <div className="pointer-events-none absolute bottom-3 left-3 rounded-md bg-card/80 px-2 py-1 text-xs">
-              Vitesse{' '}
-              <span
-                className={
-                  hud.speed > SAFE_SPEED ? 'text-warning-icon' : 'text-primary'
-                }
-              >
-                {hud.speed > SAFE_SPEED ? 'trop vite pour un dos d’âne' : 'ok'}
-              </span>
+            <div className="pointer-events-none absolute bottom-3 left-3 w-48 rounded-md bg-card/80 px-2 py-1.5 text-xs">
+              <div className="flex justify-between">
+                <span className="mr-2">Vitesse</span>
+                <span
+                  className={
+                    hud.speed > SAFE_SPEED
+                      ? 'text-warning-icon'
+                      : 'text-primary'
+                  }
+                >
+                  {hud.speed > SAFE_SPEED ? 'trop vite !' : 'au pas'}
+                </span>
+              </div>
+              <div className="relative mt-1 h-1.5 rounded-full bg-muted">
+                <div
+                  className={`h-full rounded-full transition-[width] duration-100 ${
+                    hud.speed > SAFE_SPEED ? 'bg-warning-icon' : 'bg-primary'
+                  }`}
+                  style={{ width: `${(hud.speed / MAX_SPEED) * 100}%` }}
+                />
+                <div
+                  className="absolute -top-0.5 h-2.5 w-0.5 bg-foreground/60"
+                  style={{ left: `${(SAFE_SPEED / MAX_SPEED) * 100}%` }}
+                />
+              </div>
             </div>
             {hud.message && (
               <p className="pointer-events-none absolute inset-x-0 top-1/3 text-center text-2xl font-bold text-foreground drop-shadow">
